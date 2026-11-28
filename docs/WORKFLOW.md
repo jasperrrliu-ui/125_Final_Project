@@ -156,6 +156,10 @@ Silver).
   is also the review of policy v1; once settled, those cases become unit
   tests for the policy file.
 * The labeling model should differ from the agent's model.
+* Scripts: `evaluation/audit_policy.py` checks policy v1 rule by rule
+  against the guidelines before labeling; `evaluation/label_cases.py`
+  produces the guidelines-only labels, the review sheet, and the reviewed
+  reference labels. See `evaluation/README.md`.
 
 Target size: about 120 cases across the eight intents (roughly 60 CP1,
 40 CP2, 20 full conversations). Where time allows, the CP2 cases are also run
