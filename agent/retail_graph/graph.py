@@ -207,6 +207,12 @@ def build_graph(
             request = requests[index]
             changed = False
             fields = parsed.get("fields") or {}
+            if active_before is None and len(parsed.get("requests") or []) > 1:
+                # Each new request already has its own targets. A top-level
+                # `fields` value is ambiguous here (the model may have copied
+                # the second request's order into it); never overwrite the
+                # first request with that value.
+                fields = {}
             for key in TARGET_FIELDS:
                 value = fields.get(key)
                 if isinstance(value, str) and value.strip() and value != request.get(key):

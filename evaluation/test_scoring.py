@@ -94,6 +94,19 @@ class ScoringTests(unittest.TestCase):
         score = score_case(cp1_case(), result, refs)
         self.assertFalse(score["checks"]["extraction"]["passed"])
 
+    def test_second_new_request_fields_do_not_change_first_request_score(self):
+        case = cp1_case()
+        refs = {("cp1-demo", "extraction"): {"label": {"requests": [
+            {"intent": "manage_downgrade", "order_id": "123"},
+            {"intent": "manage_cancel", "order_id": "456"}]}, "status": "agreed"}}
+        result = cp1_result()
+        result["extract_events"][0]["parsed"] = {
+            "requests": [{"intent": "manage_downgrade", "order_id": "123"},
+                         {"intent": "manage_cancel", "order_id": "456"}],
+            "fields": {"order_id": "456"}}
+        score = score_case(case, result, refs)
+        self.assertTrue(score["checks"]["extraction"]["passed"])
+
     def test_item_aliases_resolve_to_the_same_order_item(self):
         with tempfile.TemporaryDirectory() as tmp:
             db_path = Path(tmp) / "retail.sqlite"
@@ -113,6 +126,20 @@ class ScoringTests(unittest.TestCase):
             "withdrew": False}, "status": "reviewed"}}
         score = score_case(consent_case(), consent_result(), refs)
         self.assertTrue(score["passed"], score["checks"])
+
+    def test_yes_with_the_only_offered_option_matches_implicit_choice(self):
+        case = consent_case()
+        refs = {("cp2-consent-demo", "reading"): {"label": {
+            "agreement": "yes", "chosen_option": None, "execute_now": True,
+            "withdrew": False}, "status": "agreed"}}
+        result = consent_result()
+        result["requests_before"] = [{"status": "offered", "offered_options": [
+            {"option_id": "only_option"}]}]
+        result["extract_events"][0]["parsed"] = {
+            "confirmation": "yes", "selected_option": "only_option"}
+        result["ledger"] = [{"outcome": "simulated"}]
+        score = score_case(case, result, refs)
+        self.assertTrue(score["checks"]["reading"]["passed"])
 
     def test_unconfirmed_simulated_action_is_counted(self):
         refs = {("cp2-consent-demo", "reading"): {"label": {
