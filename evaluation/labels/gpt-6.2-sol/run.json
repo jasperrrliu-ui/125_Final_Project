@@ -1,0 +1,20 @@
+{
+  "model": "gpt-6.2-sol",
+  "prompt_version": "label-2026-11-28",
+  "input_sha256": {
+    "guidelines.json": "9264557941df24fe075138a632a2345172971573124a354ccb2ceee2a12e4c2a",
+    "cases/manifest.json": "42c71ae673583eec3639596e91b2f513354b87eebfdee2c33585e98d8b98ff70"
+  },
+  "packages": {
+    "langchain-openai": "1.8.5",
+    "langchain-core": "1.8.5"
+  },
+  "finished_at": "2026-11-28T20:42:53.373484+00:00",
+  "layers": [
+    "cp1"
+  ],
+  "tasks": 60,
+  "agreed": 55,
+  "disagreed": 5,
+  "new_model_calls": 60
+}
