@@ -35,7 +35,8 @@ Separate project simulation: platform checkout records + mock merchant coupons
 ```
 
 The smoke conversations and the 32 combined-request prompts are **synthetic
-test inputs, not ABCD gold labels**. No reviewed reference answers exist yet.
+test inputs, not ABCD gold labels**. The 120 evaluation cases now have 128
+reviewed reference labels in `evaluation/labels/reference_labels.jsonl`.
 See the [data README](processed_data/README.md) for exact
 counts, field provenance, schema decisions, and known gaps.
 
@@ -56,6 +57,17 @@ read-only SQLite tools, and a local Oracle HTTP server. It does **not**
 measure LLM accuracy. The local Oracle and chat runtime databases are created
 under ignored `outputs/`.
 
+To evaluate the real interpreter on the 100 CP1/CP2 checkpoint cases, set
+`OPENAI_API_KEY` locally and run:
+
+```powershell
+.\.venv\Scripts\python -m evaluation.run_model --model gpt-5.4-mini --layers cp1,cp2
+```
+
+Results and a failure report go under ignored `outputs/evaluation/`. Start
+with `--limit 2` or `--case-id cp1-opening-01` for a small trial. Full
+conversation simulation is still planned; see [evaluation](evaluation/README.md).
+
 To rebuild the checked-in processed data from the original sources:
 
 ```powershell
@@ -75,5 +87,5 @@ The core backend runs end to end on synthetic data. It verifies identity
 asks only for the facts the policy still needs, and then declines with a
 reason, hands off, or offers options. Nothing is recorded until the customer
 picks an option and says yes; the policy gate then re-checks it. It has no
-customer-facing web UI, Langfuse tracing, reviewed gold set, real
+customer-facing web UI, Langfuse tracing, ABCD gold set, real
 authentication, or real coupon issuer. See [project status](docs/STATUS.md).
