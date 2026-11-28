@@ -607,7 +607,7 @@ def build_conversations(b: Builder):
                                       "confirmation": "yes"}},
                 "decline_offer": {"message": "No, I'd rather not.",
                                   "parsed": {"confirmation": "no"}},
-                "withdraw": {"message": "Actually, I don't need this anymore.",
+                "withdraw": {"message": "Never mind, forget it.",
                              "parsed": {"withdraw_active_request": True}},
             }[pref])
         verdicts = [{"coupon_code": code, "customer_right": oracle}] if promo else []
@@ -659,7 +659,7 @@ def build_conversations(b: Builder):
                               "parsed": {"customer_facts": {"has_receipt": True}}})
                 d = system_decision(entry, {"has_receipt": True})
             if d.kind == "options":
-                turns.append({"message": "Yes, go ahead with that.",
+                turns.append({"message": "The first option, yes, please go ahead.",
                               "parsed": {"selected_option": d.options[0].option_id,
                                          "confirmation": "yes"}})
         ref = run_script(turns, thread_id=f"conv-{n}")

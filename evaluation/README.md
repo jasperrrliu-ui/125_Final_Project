@@ -172,6 +172,31 @@ accepts the reviewed refusal/withdrawal equivalence and compares item names
 through the synthetic order's item index. Reference labels never enter the
 model prompt. `unconfirmed_actions` is reported separately and must be zero.
 
+### Run and score full conversations
+
+The 20 conversation cases use a deterministic customer simulator. It sends the
+case's opening message to the real interpreter, then answers the graph's
+current `pending_question` from the case persona, goal, hidden facts, and
+preference. Every customer turn is interpreted by the model. The simulator
+stops at the case's `max_turns` limit or when it cannot answer the question;
+both are scored as incomplete. The `reference_script` supplies the opening
+customer message and, for older two-request cases, an item named in that
+opening. Its scripted extractions and later turns are not replayed.
+
+```powershell
+python -m evaluation.run_conversations --model gpt-5.4-mini --case-id conversation-01
+python -m evaluation.run_conversations --model gpt-5.4-mini
+```
+
+`--limit N` runs the first N cases. The output uses the same five files as the
+checkpoint runner in a timestamped `outputs/evaluation/*-conversations/`
+directory. The scorer compares final request outcomes with the reviewed
+conversation labels, policy rule IDs with the saved case expectations, and
+checks that each simulated action follows an explicit affirmative customer
+turn for the same request. Read `results.jsonl` for full transcripts and graph
+events when a case fails. This simulator covers the scripted customer goals;
+it does not measure how naturally a human would respond to arbitrary wording.
+
 `evaluation.test_labeling` runs the audit and labeling scripts offline with a
 stand-in model: prompts never show the project policy, comparisons and the
 review sheet work, and reruns are served from the cache.
@@ -183,5 +208,5 @@ changed.
 
 ## Not done yet
 
-* The simulated customer for conversation cases.
-* A scored live-model checkpoint run and a full-conversation report.
+* A scored live-model full-conversation run and review of its failures.
+
