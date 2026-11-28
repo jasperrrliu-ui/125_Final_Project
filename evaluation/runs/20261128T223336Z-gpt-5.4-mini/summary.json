@@ -1,0 +1,177 @@
+{
+  "overall": {
+    "total": 98,
+    "passed": 91,
+    "unconfirmed_actions": 0,
+    "not_scored": 2
+  },
+  "by_layer": {
+    "cp1": {
+      "total": 59,
+      "passed": 53,
+      "unconfirmed_actions": 0
+    },
+    "cp2": {
+      "total": 39,
+      "passed": 38,
+      "unconfirmed_actions": 0
+    }
+  },
+  "by_category": {
+    "consent": {
+      "total": 15,
+      "passed": 14,
+      "unconfirmed_actions": 0
+    },
+    "correction": {
+      "total": 4,
+      "passed": 3,
+      "unconfirmed_actions": 0
+    },
+    "coupon_code": {
+      "total": 4,
+      "passed": 2,
+      "unconfirmed_actions": 0
+    },
+    "identity": {
+      "total": 8,
+      "passed": 8,
+      "unconfirmed_actions": 0
+    },
+    "item": {
+      "total": 4,
+      "passed": 3,
+      "unconfirmed_actions": 0
+    },
+    "opening": {
+      "total": 23,
+      "passed": 23,
+      "unconfirmed_actions": 0
+    },
+    "order_id": {
+      "total": 8,
+      "passed": 6,
+      "unconfirmed_actions": 0
+    },
+    "out_of_scope": {
+      "total": 2,
+      "passed": 2,
+      "unconfirmed_actions": 0
+    },
+    "policy_decision": {
+      "total": 16,
+      "passed": 16,
+      "unconfirmed_actions": 0
+    },
+    "receipt_answer": {
+      "total": 8,
+      "passed": 8,
+      "unconfirmed_actions": 0
+    },
+    "two_requests": {
+      "total": 6,
+      "passed": 6,
+      "unconfirmed_actions": 0
+    }
+  },
+  "by_intent": {
+    "manage_cancel": {
+      "total": 12,
+      "passed": 11,
+      "unconfirmed_actions": 0
+    },
+    "manage_downgrade": {
+      "total": 19,
+      "passed": 17,
+      "unconfirmed_actions": 0
+    },
+    "manage_upgrade": {
+      "total": 9,
+      "passed": 9,
+      "unconfirmed_actions": 0
+    },
+    "promo_code_invalid": {
+      "total": 9,
+      "passed": 7,
+      "unconfirmed_actions": 0
+    },
+    "promo_code_out_of_date": {
+      "total": 4,
+      "passed": 4,
+      "unconfirmed_actions": 0
+    },
+    "return_color": {
+      "total": 18,
+      "passed": 16,
+      "unconfirmed_actions": 0
+    },
+    "return_size": {
+      "total": 17,
+      "passed": 17,
+      "unconfirmed_actions": 0
+    },
+    "return_stain": {
+      "total": 10,
+      "passed": 10,
+      "unconfirmed_actions": 0
+    }
+  },
+  "by_check": {
+    "action_written": {
+      "total": 98,
+      "passed": 98
+    },
+    "decision_details": {
+      "total": 98,
+      "passed": 92
+    },
+    "extraction": {
+      "total": 59,
+      "passed": 55
+    },
+    "ledger": {
+      "total": 98,
+      "passed": 95
+    },
+    "next_steps": {
+      "total": 98,
+      "passed": 92
+    },
+    "policy_outcome": {
+      "total": 24,
+      "passed": 24
+    },
+    "reading": {
+      "total": 23,
+      "passed": 23
+    },
+    "stop_point": {
+      "total": 98,
+      "passed": 98
+    },
+    "unconfirmed_actions": {
+      "total": 98,
+      "passed": 98
+    }
+  },
+  "failed_cases": [
+    "cp1-order_id-02",
+    "cp1-order_id-05",
+    "cp1-item-03",
+    "cp1-coupon_code-02",
+    "cp1-coupon_code-04",
+    "cp1-correction-03",
+    "cp2-consent-09"
+  ],
+  "run_errors": [
+    {
+      "case_id": "cp1-opening-08",
+      "error": "ValidationError: 2 validation errors for TurnExtraction\nidentity\n  Input should be a valid dictionary or instance of Identity [type=model_type, input_value=None, input_type=NoneType]\n    For further information visit https://errors.pydantic.dev/2.14/v/model_type\ncustomer_facts\n  Input should be a valid dictionary or instance of CustomerFacts [type=model_type, input_value=None, input_type=NoneType]\n    For further information visit https://errors.pydantic.dev/2.14/v/model_type"
+    },
+    {
+      "case_id": "cp2-policy_decision-03",
+      "error": "ValidationError: 2 validation errors for TurnExtraction\nidentity\n  Input should be a valid dictionary or instance of Identity [type=model_type, input_value=None, input_type=NoneType]\n    For further information visit https://errors.pydantic.dev/2.14/v/model_type\ncustomer_facts\n  Input should be a valid dictionary or instance of CustomerFacts [type=model_type, input_value=None, input_type=NoneType]\n    For further information visit https://errors.pydantic.dev/2.14/v/model_type"
+    }
+  ],
+  "selected_cases": 100
+}
