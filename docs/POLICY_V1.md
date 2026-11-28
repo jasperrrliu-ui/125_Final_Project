@@ -1,4 +1,4 @@
-# Retail policy 1.0.0 (draft_for_review)
+# Retail policy 1.1.0 (draft_for_review)
 
 Generated from `processed_data/policy/policy_v1.json` by `scripts/render_policy_doc.py`. Edit the JSON, not this file.
 
@@ -8,9 +8,9 @@ Provenance tags: `abcd`: Transcribed from raw_data/guidelines.json; the path is 
 
 ## General rules
 
-- **G1_identity**: Before looking up any order or coupon, verify the customer with the email on the account, or with full name plus a zip code used on one of their orders. An account ID alone is not enough. _(tau_bench, assumption)_
+- **G1_identity**: Before looking up any order or coupon, verify the customer with the email on the account, or with full name plus a zip code used on one of their orders. An account ID alone is not enough. (Deliberately stricter than ABCD, which pulls up the account by full name or account ID.) _(tau_bench, assumption)_
 - **G2_one_customer**: Serve one verified customer per conversation. A customer may raise several requests; handle them one at a time. _(tau_bench)_
-- **G3_confirmation**: Before any action that changes an order, a payment, or an account, describe the exact action and get an explicit yes from the customer. _(tau_bench)_
+- **G3_confirmation**: Before any action that changes an order, a payment, or an account, describe the exact action and get an explicit yes from the customer. (Deliberate departure from ABCD Manage Cancel 2.1, which removes an unshipped item at once.) _(tau_bench)_
 - **G4_decline_vs_handoff**: If this policy says a request cannot be granted, explain why and close the request. Transfer to a human agent only when the request is outside the supported request types, a required fact cannot be obtained, or the systems disagree. _(tau_bench, abcd)_
 - **G5_no_invention**: Never invent an order ID, coupon code, amount, date, or eligibility fact. System records take priority over what the customer says. _(tau_bench, assumption)_
 
@@ -67,7 +67,7 @@ Intents: `return_size`, `return_color`, `return_stain`. Required targets: `order
    - Provenance: abcd:Product Defect/subflows/Return Due to Size/actions/2/subtext/3
 5. **return_not_eligible**
    - When: `member_level` in ['gold', 'silver', 'bronze', 'guest']
-   - Then: Decline (`return_window_or_proof_missing`): "I'm sorry, this item can't be returned under our policy for {member_level} members: the purchase is outside the return window, and there is no receipt or other qualifying proof."
+   - Then: Decline (`return_window_or_proof_missing`): "I'm sorry, this item can't be returned under our policy for {member_level} members: the purchase is outside the return window, and it doesn't meet the other conditions for your membership level, such as having the receipt."
    - Note: If none of the conditions above hold, apologize, explain, and close the request.
    - Provenance: abcd:Product Defect/subflows/Return Due to Size/actions/3/subtext/1
 
@@ -97,7 +97,7 @@ Intents: `manage_upgrade`. Required targets: `order_id`.
 
 1. **upgrade_already_shipped**
    - When: `shipping_status` in shipped_statuses ['in transit', 'out for delivery', 'delivered']
-   - Then: Decline (`already_shipped`): "Your order has already shipped, so the delivery date can't be changed. It will most likely arrive today or tomorrow."
+   - Then: Decline (`already_shipped`): "I'm sorry, your order has already shipped, so the delivery date can't be changed. It will most likely arrive today or tomorrow."
    - Provenance: abcd:Order Issue/subflows/Manage Upgrade/actions/2/subtext/2
 2. **upgrade_gold**
    - When: `shipping_status` = "order received" AND `member_level` = "gold"
@@ -116,7 +116,7 @@ Intents: `manage_downgrade`. Required targets: `order_id`.
 1. **downgrade_order_received**
    - When: `shipping_status` = "order received"
    - Then: Offer, then require an explicit yes: `delay_to_next_week` → `reschedule_delivery` {"delivery_window": "next_week"}
-   - Provenance: abcd:Order Issue/subflows/Manage Downgrade/actions/3/subtext/0
+   - Provenance: abcd:Order Issue/subflows/Manage Downgrade/actions/2/subtext/1, abcd:Order Issue/subflows/Manage Downgrade/actions/3/subtext/0, abcd:Order Issue/subflows/Manage Downgrade/actions/4/subtext/0
 2. **downgrade_shipped_member**
    - When: `shipping_status` in shipped_statuses ['in transit', 'out for delivery', 'delivered'] AND `member_level` in members ['bronze', 'silver', 'gold']
    - Then: Offer, then require an explicit yes: `shipping_fee_credit` → `credit_shipping_fee` {"amount_cents": "$const.standard_shipping_fee_cents"}
@@ -125,7 +125,7 @@ Intents: `manage_downgrade`. Required targets: `order_id`.
 3. **downgrade_shipped_guest**
    - When: `shipping_status` in shipped_statuses ['in transit', 'out for delivery', 'delivered'] AND `member_level` = "guest"
    - Then: Decline (`shipped_guest_no_change`): "I'm sorry, the order has already shipped and there's nothing I can change for it."
-   - Provenance: abcd:Order Issue/subflows/Manage Downgrade/actions/3/subtext/1
+   - Provenance: abcd:Order Issue/subflows/Manage Downgrade/actions/3/subtext/2
 
 ### promo
 
@@ -138,12 +138,12 @@ Intents: `promo_code_invalid`, `promo_code_out_of_date`. Required targets: `coup
    - Note: If the Oracle says the customer is right, issue a new code. If the Oracle can't answer, skip this rule.
    - Provenance: abcd:Purchase Dispute/subflows/Promo Code Invalid/actions/2/subtext/3
 2. **promo_member_goodwill**
-   - When: `member_level` in members ['bronze', 'silver', 'gold']
+   - When: `member_level` in members ['bronze', 'silver', 'gold'] AND `oracle_customer_right` = false
    - Then: Offer, then require an explicit yes: `issue_code_goodwill` → `issue_promo_code` {"discount_percent": "$const.promo_discount_percent"}
-   - Note: Members get a new code even when the original code was not valid.
-   - Provenance: abcd:Purchase Dispute/subflows/Promo Code Invalid/actions/3/subtext/2
+   - Note: If the Oracle says No, members get a new code even though the original code was not valid. Without an Oracle answer this rule cannot apply, so the request is handed off (G4).
+   - Provenance: abcd:Purchase Dispute/subflows/Promo Code Invalid/actions/3, abcd:Purchase Dispute/subflows/Promo Code Invalid/actions/3/subtext/2
 3. **promo_guest_no_code**
    - When: `member_level` = "guest" AND `oracle_customer_right` = false
    - Then: Decline (`guest_code_not_valid`): "I checked our records: the code itself couldn't be applied, and I'm sorry that I'm not able to issue a replacement for guest accounts."
-   - Note: If a guest's code really was not valid, apologize. If the Oracle can't answer for a guest, hand off.
+   - Note: If a guest's code really was not valid, apologize. (Without an Oracle answer, G4 hands the request off; the source does not cover that case.)
    - Provenance: abcd:Purchase Dispute/subflows/Promo Code Invalid/actions/3/subtext/3

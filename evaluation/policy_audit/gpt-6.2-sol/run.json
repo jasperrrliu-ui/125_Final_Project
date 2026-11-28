@@ -1,0 +1,16 @@
+{
+  "model": "gpt-6.2-sol",
+  "prompt_version": "audit-2026-11-28",
+  "input_sha256": {
+    "guidelines.json": "9264557941df24fe075138a632a2345172971573124a354ccb2ceee2a12e4c2a",
+    "policy_v1.json": "81bbf89ec1c5244ca74423e959bc9d4a3f805c708e6f5e4428461421147c573d"
+  },
+  "packages": {
+    "langchain-openai": "1.8.5",
+    "langchain-core": "1.8.5"
+  },
+  "finished_at": "2026-11-28T20:10:39.008598+00:00",
+  "units": 27,
+  "new_model_calls": 27,
+  "issues": 47
+}
