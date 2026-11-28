@@ -106,6 +106,43 @@ def _turn(state: ChatState) -> int:
     return sum(isinstance(m, HumanMessage) for m in state.get("messages") or [])
 
 
+def _checked_consent(message: str, parsed: dict, state: ChatState) -> dict:
+    """Only accept explicit customer consent to an already offered action.
+
+    The interpreter may call a tentative option choice a `yes`, or miss an
+    obvious yes/no. This small, conservative check keeps either mistake from
+    being the sole authority for a simulated write. Ambiguous language stays
+    unanswered and the graph asks for confirmation again.
+    """
+    parsed = dict(parsed)
+    text = " ".join(message.casefold().split())
+    withdraw = bool(re.search(r"\b(?:never mind|nevermind|forget it|"
+                              r"withdraw (?:my|the|this) request)\b", text)
+                    or re.search(r"\bdrop it[.!]?$", text))
+    if re.search(r"\b(?:don't|do not) forget it\b", text):
+        withdraw = False
+    if withdraw:
+        parsed["withdraw_active_request"] = True
+        parsed.pop("confirmation", None)
+        return parsed
+    parsed.pop("withdraw_active_request", None)
+
+    offered = any(r.get("status") == "offered" for r in state.get("requests") or [])
+    parsed.pop("confirmation", None)
+    if not offered:
+        return parsed
+    if re.search(r"\b(?:no|don't|do not)\b", text):
+        parsed["confirmation"] = "no"
+        return parsed
+    if ("?" in text or re.search(
+            r"\b(?:maybe|perhaps|i guess|i think|but|wait|later|hold on|not now)\b", text)):
+        return parsed
+    if (re.search(r"\byes\b", text) or re.search(r"\bgo ahead\b", text)
+            or re.fullmatch(r"(?:please |just )?do it[.!]?", text)):
+        parsed["confirmation"] = "yes"
+    return parsed
+
+
 def _json_safe(value: Any) -> Any:
     """Copy an interpreter result into plain JSON types for the event log."""
     if isinstance(value, dict):
@@ -148,7 +185,7 @@ def build_graph(
     def understand(state: ChatState) -> dict:
         latest = next((m.content for m in reversed(state["messages"])
                        if isinstance(m, HumanMessage)), "")
-        parsed = interpreter.extract(str(latest), state) or {}
+        parsed = _checked_consent(str(latest), interpreter.extract(str(latest), state) or {}, state)
         requests = deepcopy(state.get("requests", []))
         parts: list[str] = []
         update: dict[str, Any] = {}
