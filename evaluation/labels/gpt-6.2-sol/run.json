@@ -9,13 +9,12 @@
     "langchain-openai": "1.8.5",
     "langchain-core": "1.8.5"
   },
-  "finished_at": "2026-11-28T20:29:03.915283+00:00",
+  "finished_at": "2026-11-28T20:42:53.373484+00:00",
   "layers": [
-    "conversation",
-    "cp2"
+    "cp1"
   ],
-  "tasks": 68,
-  "agreed": 63,
+  "tasks": 60,
+  "agreed": 55,
   "disagreed": 5,
-  "new_model_calls": 58
+  "new_model_calls": 60
 }
