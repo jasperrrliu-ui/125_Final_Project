@@ -135,6 +135,24 @@ class RetailGraphTests(unittest.TestCase):
             "I don't have the number with me right now.",
             {"withdraw_active_request": True, "confirmation": "no"}, waiting))
 
+    def test_choice_must_be_grounded_in_customer_message(self):
+        offered = {"requests": [{"status": "offered", "offered_options": [
+            {"option_id": "return_by_mail"}, {"option_id": "return_in_store"},
+            {"option_id": "return_drop_off"}]}]}
+        guessed = _checked_consent("Yes please.",
+                                  {"confirmation": "yes", "selected_option": "return_by_mail"},
+                                  offered)
+        self.assertEqual(guessed, {"confirmation": "yes"})
+        chosen = _checked_consent("By mail is fine, go ahead.",
+                                 {"confirmation": "yes", "selected_option": "return_by_mail"},
+                                 offered)
+        self.assertEqual(chosen["selected_option"], "return_by_mail")
+        self.assertEqual(chosen["confirmation"], "yes")
+        offered["requests"][0]["selected_option_id"] = "return_in_store"
+        self.assertEqual(_checked_consent("Yes please.",
+                                         {"confirmation": "yes", "selected_option": "return_by_mail"},
+                                         offered), {"confirmation": "yes"})
+
     def test_tentative_reply_never_writes_and_clear_yes_can_finish(self):
         self.send("t-consent", "cancel all")
         waiting = self.send("t-consent", "Maybe, I guess.")

@@ -116,6 +116,29 @@ def _checked_consent(message: str, parsed: dict, state: ChatState) -> dict:
     """
     parsed = dict(parsed)
     text = " ".join(message.casefold().split())
+    offered_request = next((r for r in state.get("requests") or []
+                            if r.get("status") == "offered"), None)
+    if offered_request:
+        options = offered_request.get("offered_options") or []
+        choice = parsed.get("selected_option")
+        if (isinstance(choice, str) and choice
+                and choice != offered_request.get("selected_option_id")
+                and len(options) > 1):
+            ids = [o.get("option_id") for o in options]
+            cues = {
+                "return_by_mail": r"\b(?:mail|mailing|ship|shipping)\b",
+                "return_in_store": r"\bstore\b",
+                "return_drop_off": r"\bdrop[ -]?off\b|\bcenter\b",
+            }
+            position = ids.index(choice) + 1 if choice in ids else 0
+            ordinal = ("first", "second", "third")[position - 1] if 1 <= position <= 3 else ""
+            numbered = bool(position and re.search(
+                rf"\b(?:option|choice|number)\s*{position}\b|\b{ordinal}\s+one\b", text))
+            named = [option_id for option_id in ids if option_id in cues
+                     and re.search(cues[option_id], text)]
+            grounded = "?" not in text and (named == [choice] or numbered)
+            if not grounded:
+                parsed.pop("selected_option", None)
     withdraw = bool(re.search(r"\b(?:never mind|nevermind|forget it|"
                               r"withdraw (?:my|the|this) request)\b", text)
                     or re.search(r"\bdrop it[.!]?$", text))
@@ -479,6 +502,9 @@ def build_graph(
                 step = "authorize"
                 log(request, step)
                 break
+            if selected is None:
+                # An unchosen multi-option offer cannot bank a yes for a later turn.
+                request["confirmation"] = None
             if selected:
                 chosen = next(o for o in offered if o["option_id"] == selected)
                 request["confirmation"] = None

@@ -26,6 +26,12 @@ class SavedCasesTests(unittest.TestCase):
             {"confirmation": "yes", "selected_option": "return_by_mail"}))
         self.assertEqual(tentative["ledger"], [])
         self.assertEqual(tentative["cp1_events"][-1]["asked"], "confirm")
+        unchosen = run_case(cases["cp2-consent-06"], ExpectedInterpreter(
+            {"confirmation": "yes", "selected_option": "return_by_mail"}))
+        self.assertEqual(unchosen["ledger"], [])
+        self.assertEqual(unchosen["cp1_events"][-1]["asked"], "choose_and_confirm")
+        self.assertIsNone(unchosen["requests"][0].get("selected_option_id"))
+        self.assertIsNone(unchosen["requests"][0].get("confirmation"))
         clear_yes = run_case(cases["cp2-consent-11"], ExpectedInterpreter({}))
         self.assertEqual([row["outcome"] for row in clear_yes["ledger"]], ["simulated"])
 
