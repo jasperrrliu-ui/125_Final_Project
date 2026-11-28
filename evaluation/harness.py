@@ -85,6 +85,7 @@ def run_case(case: dict[str, Any], interpreter: Interpreter) -> dict[str, Any]:
                 state = graph.invoke({"messages": [HumanMessage(content=turn["message"])]}, config)
                 transcript.append({"customer": turn["message"], "agent": state["reply_text"]})
             stop = _stop_point(state)
+            requests_before = state.get("requests", []) if state else []
             rows_before = len(ledger.list_conversation(case["id"]))
             state = graph.invoke({"messages": [HumanMessage(content=case["message"])]}, config)
             transcript.append({"customer": case["message"], "agent": state["reply_text"]})
@@ -97,6 +98,7 @@ def run_case(case: dict[str, Any], interpreter: Interpreter) -> dict[str, Any]:
                 "ledger": ledger.list_conversation(case["id"])[rows_before:],
                 "transcript": transcript,
                 "requests": state.get("requests", []),
+                "requests_before": requests_before,
             }
 
 

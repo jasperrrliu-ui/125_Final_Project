@@ -57,12 +57,74 @@ conversation; the simulated customer may take a different one.
   `raw_data/guidelines.json` and `true_facts` gives its own decision and a
   person settles every disagreement (see `docs/WORKFLOW.md`, Labels).
 
+## Policy audit and reference labels
+
+Two scripts call a model, so they run on a machine with OpenAI access. Use
+a model **different from the agent's** (`gpt-5.4-mini`); the scripts refuse
+the agent's model. Every request and answer is saved in `cache.jsonl`, so a
+rerun gives the same outputs without calling the model again, and the
+committed outputs can be checked against their prompts.
+
+1. **Audit the policy.**
+
+   ```powershell
+   .\run_policy_audit.ps1 -Model <model>
+   ```
+
+   27 checks: each family rule against the source text it cites and its
+   full source subflow; each family's rules together for source branches
+   that no rule handles; each general rule for conflicts with the source.
+   Read `policy_audit/<model>/report.md`, write the team's decision for
+   each issue in `review.csv`, and edit
+   `processed_data/policy/policy_v1.json` where you agree. Then run
+   `python scripts/render_policy_doc.py` and
+   `python -m evaluation.build_cases`, and fix any agent unit tests the
+   policy change affects.
+
+2. **Label the cases from the guidelines alone.**
+
+   ```powershell
+   .\run_label_cases.ps1 -Model <model>                  # CP2 and conversations
+   .\run_label_cases.ps1 -Model <model> -Layers cp1      # optional second reading of CP1
+   ```
+
+   The model sees the source subflow, the case's true facts, and the
+   conversation before the agent's reply, never `policy_v1.json` or the
+   engine's answer. It answers in a fixed vocabulary (offer these actions /
+   decline / hand off / ask the customer first; what the customer's message
+   means; each request's final outcome), and the script compares that with
+   the engine-derived expectation. `labels/<model>/review.csv` lists the
+   disagreements first.
+
+3. **Review.** In `review.csv`, fill `final` for every row where
+   `agree` is `no`: `engine`, `model`, or `custom` (with the label as JSON in
+   `final_custom`), and add a `reviewer_note`. Rows that agree are
+   pre-filled with `engine`; spot-check some of them.
+
+4. **Write the reference labels.**
+
+   ```powershell
+   .\.venv\Scripts\python -m evaluation.label_cases --apply-review evaluation\labels\<model>\review.csv
+   ```
+
+   This writes `labels/reference_labels.jsonl` (each label with who decided
+   it) and `reference_labels.source.json` (the hash of the review sheet).
+   Commit the `policy_audit/` and `labels/` folders, including the caches.
+
+If the policy changes after labeling, rerun step 2: the model's answers come
+from the cache, only the engine side is recomputed, and the review sheet
+shows what changed.
+
 ## Commands
 
 ```powershell
 python -m evaluation.build_cases        # rebuild the case files (deterministic)
-python -m unittest -q evaluation.test_cases
+python -m unittest -q evaluation.test_cases evaluation.test_labeling
 ```
+
+`evaluation.test_labeling` runs the audit and labeling scripts offline with a
+stand-in model: prompts never show the project policy, comparisons and the
+review sheet work, and reruns are served from the cache.
 
 `evaluation.test_cases` replays every case with its expected extraction. If a
 change to the graph or to `policy_v1.json` makes it fail, the saved
@@ -73,5 +135,5 @@ changed.
 
 * A runner that sends each case message to the real model and a scorer that
   compares the result with `expected` (with the normalizations in `notes`).
-* Reference labels for CP2 and conversations.
+* Running the audit and labeling steps above.
 * The simulated customer for conversation cases.

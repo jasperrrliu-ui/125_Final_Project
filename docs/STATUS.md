@@ -73,3 +73,19 @@ Next: evaluation harness and cases; chat UI.
 Next: model runner and scorer for the cases; CP2 reference labels; simulated
 customer; chat UI.
 
+## 2026-11-28: policy audit and labeling scripts
+
+* `evaluation/audit_policy.py`: 27 model checks of policy v1 against the
+  ABCD guidelines (each rule, each family's coverage, each general rule),
+  with a report and a decision sheet for the team.
+* `evaluation/label_cases.py`: labels CP2 and conversation cases (and,
+  optionally, a second reading of CP1) from the guidelines alone, compares
+  them with the engine-derived expectations, writes a review sheet, and
+  turns the reviewed sheet into `evaluation/labels/reference_labels.jsonl`.
+* Both cache every request and answer for exact reruns, and refuse to use
+  the agent's own model. `run_policy_audit.ps1` and `run_label_cases.ps1`
+  run them on Windows. They have been tested offline with a stand-in model;
+  they have **not** yet been run against a real model.
+
+Next: run the audit, decide on policy changes, label, review.
+
