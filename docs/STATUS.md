@@ -136,3 +136,17 @@ then review.
   plain form for spot-checking. Reference labels are written with
   `--apply-review` once that check is done.
 
+## 2026-11-28: second reading of CP1
+
+* `label_cases --layers cp1` with `gpt-6.2-sol`: the model's independent
+  reading matches the expected extraction for 55 of 60 messages. The other
+  5 are the same reading with the new request's details also copied into
+  `fields`; expected labels kept, and CP1 will be scored on the resolved
+  request rather than the extraction's shape.
+* `label_cases` now writes partial runs to their own files, keeps reviewer
+  decisions on rerun when labels are unchanged, and merges reference labels
+  across review sheets. Rebuilt from the cache under policy 1.1.1 with no
+  model calls.
+* `agreed_for_review-cp1.md` lists the 55 agreed readings for a spot-check;
+  CP1 reference labels are written after that.
+

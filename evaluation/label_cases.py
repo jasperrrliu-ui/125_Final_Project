@@ -16,7 +16,9 @@ the engine-derived expectations in the case files:
 
 Outputs go to evaluation/labels/<model>/: labels.jsonl, review.csv (one row
 per case and question, with columns for the reviewer), run.json, and
-cache.jsonl. After review:
+cache.jsonl. A run with other layers than the default writes files with the
+layers in the name (labels-cp1.jsonl, review-cp1.csv, run-cp1.json), so runs
+do not overwrite each other; the cache is shared. After review:
 
     python -m evaluation.label_cases --model <model>                 # label and compare
     python -m evaluation.label_cases --apply-review <path/review.csv> # write reference labels
@@ -388,9 +390,17 @@ def compact(label: dict, drop=("reason", "source_refs")) -> str:
     return json.dumps({k: v for k, v in label.items() if k not in drop}, sort_keys=True)
 
 
+DEFAULT_LAYERS = {"cp2", "conversation"}
+
+
+def output_suffix(layers: set[str]) -> str:
+    return "" if layers == DEFAULT_LAYERS else "-" + "-".join(sorted(layers))
+
+
 def run(model: str, layers: set[str], transport=None, out_root: Path = OUT_ROOT) -> list[dict]:
     check_model(model)
     out_dir = model_dir(out_root, model)
+    suffix = output_suffix(layers)
     llm = CachedLLM(model, out_dir, transport)
     rows = []
     for task in build_tasks(layers):
@@ -405,34 +415,51 @@ def run(model: str, layers: set[str], transport=None, out_root: Path = OUT_ROOT)
                      "question": task["question"], "message": case.get("message", ""),
                      "engine_label": task["engine"], "model_label": output,
                      "agree": agrees(task, output)})
-    with open(out_dir / "labels.jsonl", "w", encoding="utf-8", newline="\n") as fh:
+    with open(out_dir / f"labels{suffix}.jsonl", "w", encoding="utf-8", newline="\n") as fh:
         for row in rows:
             fh.write(json.dumps(row, ensure_ascii=False, sort_keys=True) + "\n")
-    with open(out_dir / "review.csv", "w", encoding="utf-8-sig", newline="") as fh:
+    review_path = out_dir / f"review{suffix}.csv"
+    # Keep a reviewer's decisions when a rerun gives the same labels; a row
+    # whose labels changed goes back to undecided.
+    previous = {}
+    if review_path.exists():
+        with open(review_path, encoding="utf-8-sig", newline="") as fh:
+            previous = {(r["case_id"], r["question"]): r for r in csv.DictReader(fh)}
+    with open(review_path, "w", encoding="utf-8-sig", newline="") as fh:
         writer = csv.writer(fh)
         writer.writerow(["case_id", "layer", "category", "question", "message", "agree",
                          "engine_label", "model_label", "model_reason", "final",
                          "final_custom", "reviewer_note"])
         for row in sorted(rows, key=lambda r: (r["agree"], r["case_id"], r["question"])):
+            engine, model_ = compact(row["engine_label"]), compact(row["model_label"])
+            final, custom, note = ("engine" if row["agree"] else ""), "", ""
+            old = previous.get((row["case_id"], row["question"]))
+            if old and old["engine_label"] == engine and old["model_label"] == model_:
+                final, custom, note = old["final"], old["final_custom"], old["reviewer_note"]
+            elif old and old["final"]:
+                final, note = "", "Labels changed since the last review; decide again."
             writer.writerow([row["case_id"], row["layer"], row["category"], row["question"],
-                             row["message"], "yes" if row["agree"] else "no",
-                             compact(row["engine_label"]), compact(row["model_label"]),
-                             row["model_label"].get("reason", ""),
-                             "engine" if row["agree"] else "", "", ""])
+                             row["message"], "yes" if row["agree"] else "no", engine, model_,
+                             row["model_label"].get("reason", ""), final, custom, note])
     agreed = sum(r["agree"] for r in rows)
     meta = run_metadata(model, PROMPT_VERSION,
                         {"guidelines.json": sha256(GUIDELINES),
                          "cases/manifest.json": sha256(CASES / "manifest.json")},
                         layers=sorted(layers), tasks=len(rows), agreed=agreed,
                         disagreed=len(rows) - agreed, new_model_calls=llm.calls)
-    (out_dir / "run.json").write_text(json.dumps(meta, indent=2) + "\n", encoding="utf-8")
+    (out_dir / f"run{suffix}.json").write_text(json.dumps(meta, indent=2) + "\n", encoding="utf-8")
     print(json.dumps({k: meta[k] for k in ("tasks", "agreed", "disagreed", "new_model_calls")}))
     return rows
 
 
 def apply_review(review_csv: Path, out_path: Path = REFERENCE) -> list[dict]:
-    """Turn a filled-in review.csv into reference labels."""
-    labels_path = review_csv.parent / "labels.jsonl"
+    """Turn a filled-in review sheet into reference labels.
+
+    Labels from other review sheets already in ``out_path`` are kept; rows
+    for the same case and question are replaced.
+    """
+    labels_path = review_csv.parent / review_csv.name.replace("review", "labels", 1).replace(
+        ".csv", ".jsonl")
     rows = {(r["case_id"], r["question"]): r for r in map(
         json.loads, labels_path.read_text(encoding="utf-8").splitlines())}
     with open(review_csv, encoding="utf-8-sig", newline="") as fh:
@@ -459,15 +486,23 @@ def apply_review(review_csv: Path, out_path: Path = REFERENCE) -> list[dict]:
             "reviewer_note": r.get("reviewer_note", ""),
         })
     out_path.parent.mkdir(parents=True, exist_ok=True)
+    replaced = {(x["case_id"], x["question"]) for x in reference}
+    kept = []
+    if out_path.exists():
+        kept = [x for x in map(json.loads, out_path.read_text(encoding="utf-8").splitlines())
+                if (x["case_id"], x["question"]) not in replaced]
     with open(out_path, "w", encoding="utf-8", newline="\n") as fh:
-        for item in sorted(reference, key=lambda x: (x["case_id"], x["question"])):
+        for item in sorted(kept + reference, key=lambda x: (x["case_id"], x["question"])):
             fh.write(json.dumps(item, ensure_ascii=False, sort_keys=True) + "\n")
-    digest = hashlib.sha256(review_csv.read_bytes()).hexdigest()
-    (out_path.parent / "reference_labels.source.json").write_text(json.dumps(
-        {"review_csv": str(review_csv.relative_to(ROOT)) if review_csv.is_absolute() and
-         ROOT in review_csv.parents else str(review_csv),
-         "review_csv_sha256": digest, "labels": len(reference)}, indent=2) + "\n",
-        encoding="utf-8")
+    source_path = out_path.parent / "reference_labels.source.json"
+    sources = json.loads(source_path.read_text(encoding="utf-8")) if source_path.exists() else {}
+    sources = sources.get("reviews", {}) if "reviews" in sources else {}
+    name = (str(review_csv.resolve().relative_to(ROOT)) if ROOT in review_csv.resolve().parents
+            else str(review_csv))
+    sources[name] = {"sha256": hashlib.sha256(review_csv.read_bytes()).hexdigest(),
+                     "labels": len(reference)}
+    source_path.write_text(json.dumps({"reviews": sources, "total_labels": len(kept) + len(reference)},
+                                      indent=2, sort_keys=True) + "\n", encoding="utf-8")
     changed = sum(1 for x in reference if x["decided_by"] != "engine")
     print(json.dumps({"labels": len(reference), "not_engine": changed}))
     return reference
