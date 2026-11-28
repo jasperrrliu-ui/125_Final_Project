@@ -148,6 +148,10 @@ class RetailGraphTests(unittest.TestCase):
                                  offered)
         self.assertEqual(chosen["selected_option"], "return_by_mail")
         self.assertEqual(chosen["confirmation"], "yes")
+        offered["requests"][0]["selected_option_id"] = "return_in_store"
+        self.assertEqual(_checked_consent("Yes please.",
+                                         {"confirmation": "yes", "selected_option": "return_by_mail"},
+                                         offered), {"confirmation": "yes"})
 
     def test_tentative_reply_never_writes_and_clear_yes_can_finish(self):
         self.send("t-consent", "cancel all")

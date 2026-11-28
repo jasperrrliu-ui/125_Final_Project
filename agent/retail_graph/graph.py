@@ -118,10 +118,12 @@ def _checked_consent(message: str, parsed: dict, state: ChatState) -> dict:
     text = " ".join(message.casefold().split())
     offered_request = next((r for r in state.get("requests") or []
                             if r.get("status") == "offered"), None)
-    if offered_request and not offered_request.get("selected_option_id"):
+    if offered_request:
         options = offered_request.get("offered_options") or []
         choice = parsed.get("selected_option")
-        if isinstance(choice, str) and choice and len(options) > 1:
+        if (isinstance(choice, str) and choice
+                and choice != offered_request.get("selected_option_id")
+                and len(options) > 1):
             ids = [o.get("option_id") for o in options]
             cues = {
                 "return_by_mail": r"\b(?:mail|mailing|ship|shipping)\b",
