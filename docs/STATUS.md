@@ -89,3 +89,33 @@ customer; chat UI.
 
 Next: run the audit, decide on policy changes, label, review.
 
+## 2026-11-28: policy audit and policy 1.1.0
+
+* Ran `evaluation.audit_policy` with `gpt-6.2-sol` on policy 1.0.0:
+  27 checks, 47 issues. Every rule's core conditions (membership tier,
+  return windows, shipping status, Oracle answer) were found to match the
+  source. Decisions for all 47 are in
+  `evaluation/policy_audit/gpt-6.2-sol/review.csv`: 13 fixed, 11 kept as is,
+  23 not applicable (mostly ABCD agent-console steps such as buttons,
+  surveys, and closing questions).
+* **Policy 1.1.0** fixes them:
+  * `promo_member_goodwill` now needs an Oracle "No". Before, a member with
+    no Oracle answer was given a new code. This was the only issue that
+    changed a decision; such requests are now handed off.
+  * Wording: return options no longer promise a prepaid label; the cancel
+    refund no longer names a payment method; the return decline no longer
+    names proof that not every tier can use; the shipped-upgrade decline
+    apologizes.
+  * Two corrected source citations (Manage Downgrade 3.2; 2.1 and 4.0).
+* Kept as team decisions and noted in the policy text: shipping status only
+  from the order system (missing means handoff), the $8 shipping credit,
+  confirmation before every change (departs from Manage Cancel 2.1),
+  stating the 20% discount up front, and the stricter identity check (G1).
+* Cases rebuilt: one CP1 case changed outcome (`cp1-opening-21`, now a
+  handoff); five others record the Oracle fact in `facts_used`. Engine and
+  gate tests updated for the promo fix. All tests and the scripted smoke
+  pass.
+
+Next: label the cases with `evaluation.label_cases` against policy 1.1.0,
+then review.
+
