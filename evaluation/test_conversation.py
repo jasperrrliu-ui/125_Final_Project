@@ -38,7 +38,8 @@ class ConversationTests(unittest.TestCase):
 
     def test_scoring_requires_customer_consent_for_same_request(self):
         base = {"ledger": [{"intent": "return_size", "outcome": "simulated",
-                            "policy_rule_id": "return_bronze", "request_id": "r1"}],
+                            "policy_rule_id": "return_bronze",
+                            "request_id": "conversation-test:r1:action"}],
                 "stop_reason": "completed", "transcript": [{"customer": "Yes, go ahead.",
                 "answered": "choose_and_confirm", "request_id": "r1"}]}
         self.assertTrue(score_conversation(CASE, base, LABEL)["passed"])
