@@ -64,10 +64,10 @@ class CustomerFacts(BaseModel):
 
 class TurnExtraction(BaseModel):
     model_config = ConfigDict(extra="forbid")
-    identity: Identity = Field(default_factory=Identity)
+    identity: Identity | None = Field(default_factory=Identity)
     requests: list[RequestExtraction] = Field(default_factory=list)
-    fields: ActiveFields = Field(default_factory=ActiveFields)
-    customer_facts: CustomerFacts = Field(default_factory=CustomerFacts)
+    fields: ActiveFields | None = Field(default_factory=ActiveFields)
+    customer_facts: CustomerFacts | None = Field(default_factory=CustomerFacts)
     selected_option: str | None = None
     confirmation: Literal["yes", "no"] | None = None
     withdraw_active_request: bool = False
@@ -88,6 +88,11 @@ SYSTEM_PROMPT = (
     "If the agent already has an open request and the customer only supplies "
     "identity, an order ID, an item, a coupon, or a correction for that request, "
     "return requests=[]; never copy the open request from context into requests.\n"
+    "The context includes pending_question: the request_id and field the agent "
+    "is waiting for. If the latest message answers or corrects that field, put "
+    "the value in fields even when it adds no new request. 'I meant the ...' "
+    "can correct an item; 'Oops, typo: ...' can correct an order ID after an "
+    "offer. A new, separate customer need still belongs in requests.\n"
     "- out_of_scope: a short description if the customer asks for something none "
     "of these intents covers; otherwise null.\n"
     "- identity: email, full name, zip code, or account ID only if the customer "
@@ -163,6 +168,7 @@ class OpenAIInterpreter:
         return {
             "customer_verified": bool(state.get("customer_id")),
             "open_requests": open_requests,
+            "pending_question": state.get("pending_question"),
             "previous_agent_message": previous_agent_message,
         }
 

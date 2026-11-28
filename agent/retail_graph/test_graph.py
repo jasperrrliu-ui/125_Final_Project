@@ -9,7 +9,10 @@ from langgraph.checkpoint.sqlite import SqliteSaver
 
 from agent.action_log.action_ledger import ActionLedger
 from agent.action_log.policy_gate import PolicyGate
-from agent.retail_graph.graph import _checked_consent, build_graph, match_item
+from agent.retail_graph.graph import (_checked_consent, _recover_pending_answer,
+                                      build_graph, match_item,
+                                      normalize_coupon_code, normalize_order_id)
+from agent.retail_graph.llm_interpreter import OpenAIInterpreter, TurnExtraction
 
 
 FELIX = {"email": "felix.hayes.0300@example.test"}  # guest; 0066041981 is Order Received
@@ -64,7 +67,12 @@ class RetailGraphTests(unittest.TestCase):
 
     def test_multi_turn_chat_asks_offers_confirms_and_records_once(self):
         self.assertIn("verify your identity", self.send("t1", "cancel")["reply_text"])
-        self.assertIn("order ID", self.send("t1", "id")["reply_text"])
+        waiting = self.send("t1", "id")
+        self.assertIn("order ID", waiting["reply_text"])
+        self.assertEqual(waiting["pending_question"],
+                         {"request_id": "r1", "asked": "order_id"})
+        self.assertEqual(OpenAIInterpreter.conversation_context(waiting)
+                         ["pending_question"], waiting["pending_question"])
         offer = self.send("t1", "order")
         self.assertIn("refund $84.00", offer["reply_text"])
         self.assertEqual(self.ledger.list_conversation("t1"), [])  # nothing before yes
@@ -152,6 +160,28 @@ class RetailGraphTests(unittest.TestCase):
         self.assertEqual(_checked_consent("Yes please.",
                                          {"confirmation": "yes", "selected_option": "return_by_mail"},
                                          offered), {"confirmation": "yes"})
+
+    def test_search_key_normalizers_and_nullable_empty_sections(self):
+        self.assertEqual(normalize_order_id("#9844391353"), "9844391353")
+        self.assertEqual(normalize_order_id("124 657 2567"), "1246572567")
+        self.assertEqual(normalize_order_id("12345"), "12345")
+        self.assertEqual(normalize_coupon_code("save19"), "SAVE19")
+        self.assertEqual(normalize_coupon_code("SAVE-97"), "SAVE97")
+        self.assertEqual(normalize_coupon_code("OTHER-97"), "OTHER-97")
+        parsed = TurnExtraction.model_validate({"identity": None, "customer_facts": None})
+        self.assertIsNone(parsed.identity)
+        self.assertIsNone(parsed.customer_facts)
+
+    def test_pending_answer_fallback_does_not_guess(self):
+        waiting = {"pending_question": {"request_id": "r1", "asked": "order_id"},
+                   "requests": [{"id": "r1", "status": "waiting"}]}
+        self.assertEqual(_recover_pending_answer(
+            "I don't have the number with me.", {}, waiting), {})
+        self.assertEqual(_recover_pending_answer(
+            "12345", {}, waiting), {})
+        self.assertEqual(_recover_pending_answer(
+            "1234567890", {"requests": [{"intent": "manage_cancel"}]}, waiting),
+            {"requests": [{"intent": "manage_cancel"}]})
 
     def test_tentative_reply_never_writes_and_clear_yes_can_finish(self):
         self.send("t-consent", "cancel all")

@@ -51,6 +51,15 @@ choice) rather than on where a value sits in the extraction: a value given
 with a new request may also appear in `fields` for that same request.
 When one message starts multiple requests, the graph ignores top-level
 `fields`; each new request's own targets remain authoritative.
+The graph also records the question it last asked as `pending_question`. Before
+querying, it canonicalizes ten-digit order IDs with display separators and
+uppercases promo codes (including the demo's `SAVE-97` spelling). When the
+interpreter leaves an expected order or item answer blank, the graph recovers
+only an unambiguous value from the customer's message and current order.
+`extract_events` keeps both the applied `parsed` fields and `raw_parsed`
+interpreter output for review.
+Empty identity, field, and customer-fact sections may be `null` in model
+output; the interpreter treats them as absent instead of failing the run.
 
 A conversation case gives a simulated customer a `customer_brief`, `persona`,
 `goal`, `hidden_facts`, and `preference`, and expects the final ledger rows in
