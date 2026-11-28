@@ -49,6 +49,8 @@ lead to the same outcome, so the scorer accepts either.
 CP1 is scored on the resolved request (order, item, coupon, identity, facts,
 choice) rather than on where a value sits in the extraction: a value given
 with a new request may also appear in `fields` for that same request.
+When one message starts multiple requests, the graph ignores top-level
+`fields`; each new request's own targets remain authoritative.
 
 A conversation case gives a simulated customer a `customer_brief`, `persona`,
 `goal`, `hidden_facts`, and `preference`, and expects the final ledger rows in

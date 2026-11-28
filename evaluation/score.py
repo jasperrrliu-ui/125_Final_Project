@@ -98,12 +98,16 @@ def _canonical_extraction(parsed: dict, case: dict, requests_before: list[dict])
     fields = dict(parsed.get("fields") or {})
     active_before = any(r.get("status") in {"open", "waiting", "offered"}
                         for r in requests_before)
-    if not active_before and requests and fields:
+    if not active_before and len(requests) == 1 and fields:
         # graph.py applies `fields` to the first newly raised request. A model
         # may repeat the same targets in both places without changing meaning.
         for key in TARGETS:
             if fields.get(key) is not None:
                 requests[0][key] = fields[key]
+        fields = {}
+    elif not active_before and len(requests) > 1:
+        # The graph ignores ambiguous top-level fields for multiple new
+        # requests. Each request's own targets are scored separately.
         fields = {}
     for request in requests:
         for key in TARGETS:
@@ -114,9 +118,10 @@ def _canonical_extraction(parsed: dict, case: dict, requests_before: list[dict])
             fields[key] = _normalize_target(key, fields[key], case)
     scope = parsed.get("out_of_scope")
     if isinstance(scope, str):
-        # The unsupported request is free text; harmless politeness differs.
-        scope = re.sub(r"\bplease\b", "", scope, flags=re.I)
-        scope = re.sub(r"\s+", " ", scope).strip(" .,!?").casefold()
+        # The unsupported request is free text; articles and politeness are
+        # irrelevant, while the actual requested operation must still match.
+        scope = sorted(set(re.findall(r"[a-z0-9]+", scope.casefold()))
+                       - {"please", "the", "a", "an", "my"})
     return _clean({"identity": identity, "requests": requests, "fields": fields,
                    "customer_facts": parsed.get("customer_facts"),
                    "selected_option": parsed.get("selected_option"),
@@ -163,6 +168,15 @@ def _reading(parsed: dict, result: dict, label: dict) -> tuple[dict, dict]:
     actual = {"agreement": agreement, "chosen_option": parsed.get("selected_option"),
               "execute_now": simulated, "withdrew": withdrew}
     expected = dict(label)
+    if (expected.get("agreement") == "yes" and expected.get("execute_now")
+            and expected.get("chosen_option") is None and actual["chosen_option"]):
+        offered = [r for r in result.get("requests_before") or []
+                   if r.get("status") == "offered"]
+        ids = [o["option_id"] for r in offered for o in r.get("offered_options") or []]
+        if len(ids) == 1 and actual["chosen_option"] == ids[0]:
+            # Naming the only offered option and merely saying yes select the
+            # same action. The graph auto-selects it in the latter case.
+            actual["chosen_option"] = None
     if not expected.get("execute_now") and expected.get("chosen_option") is None \
             and (expected.get("agreement") == "no" or expected.get("withdrew")):
         # The reviewed consent cases accept either refusal or withdrawal;

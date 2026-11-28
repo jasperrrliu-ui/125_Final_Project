@@ -31,6 +31,10 @@ class ScriptedInterpreter:
         "cancel and downgrade": {"identity": FELIX, "requests": [
             {"intent": "manage_cancel", "order_id": "0066041981"},
             {"intent": "manage_downgrade", "order_id": "0066041981"}]},
+        "two orders with copied fields": {"identity": FELIX, "requests": [
+            {"intent": "manage_cancel", "order_id": "0066041981"},
+            {"intent": "manage_downgrade", "order_id": "9999999999"}],
+            "fields": {"order_id": "9999999999"}},
         "password": {"out_of_scope": "reset my password"},
         "other customer": {"identity": {"email": "eli.gray.0001@example.test"}},
     }
@@ -121,6 +125,15 @@ class RetailGraphTests(unittest.TestCase):
         third = self.send("t5", "yes")
         self.assertEqual([r["status"] for r in third["requests"]], ["resolved", "resolved"])
         self.assertEqual(len(self.ledger.list_conversation("t5")), 2)
+
+    def test_second_request_fields_do_not_overwrite_first_request(self):
+        state = self.send("t5x", "two orders with copied fields")
+        self.assertEqual([r["order_id"] for r in state["requests"]],
+                         ["0066041981", "9999999999"])
+        self.assertEqual(state["requests"][0]["status"], "offered")
+        lookups = [e["arguments"] for e in state["cp1_events"]
+                   if e["planned_tool"] == "lookup_order"]
+        self.assertEqual(lookups, [{"order_id": "0066041981"}])
 
     def test_out_of_scope_is_answered_immediately(self):
         self.send("t6", "cancel all")
