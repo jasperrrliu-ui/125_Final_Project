@@ -88,8 +88,10 @@ def score_conversation(case: dict, result: dict, label: dict) -> dict:
                    if t.get("answered") in {"choose_and_confirm", "confirm"}
                    and ("yes" in t.get("customer", "").casefold()
                         or "go ahead" in t.get("customer", "").casefold())}
+    authorized_keys = {f"{case['id']}:{request_id}:action" for request_id in consent_ids
+                       if request_id is not None}
     unconfirmed = sum(r.get("outcome") == "simulated"
-                      and r.get("request_id") not in consent_ids for r in actual_rows)
+                      and r.get("request_id") not in authorized_keys for r in actual_rows)
     checks = {
         "final_outcomes": {"actual": actual_finals, "expected": expected_finals},
         "policy_rules": {"actual": actual_policy, "expected": expected_policy},
