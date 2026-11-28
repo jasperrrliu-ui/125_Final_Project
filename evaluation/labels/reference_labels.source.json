@@ -1,9 +1,13 @@
 {
   "reviews": {
+    "evaluation/labels/gpt-6.2-sol/review-cp1.csv": {
+      "labels": 60,
+      "sha256": "b60237ddd782a04af893b6eadacd6852d4084bc107dc23357c4b2d394c329112"
+    },
     "evaluation/labels/gpt-6.2-sol/review.csv": {
       "labels": 68,
       "sha256": "c3eb66296fc1c3b481d2cc2530160b0c411b01b6fc5cb9387c643f4fa826bbfa"
     }
   },
-  "total_labels": 68
+  "total_labels": 128
 }
