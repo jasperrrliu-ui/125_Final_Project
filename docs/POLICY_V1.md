@@ -1,4 +1,4 @@
-# Retail policy 1.1.0 (draft_for_review)
+# Retail policy 1.1.1 (draft_for_review)
 
 Generated from `processed_data/policy/policy_v1.json` by `scripts/render_policy_doc.py`. Edit the JSON, not this file.
 
@@ -87,7 +87,7 @@ Intents: `manage_cancel`. Required targets: `order_id`, `item`.
    - Provenance: abcd:Order Issue/subflows/Manage Cancel/actions/3/subtext/0, assumption
 3. **cancel_shipped_guest**
    - When: `shipping_status` in shipped_statuses ['in transit', 'out for delivery', 'delivered'] AND `member_level` = "guest"
-   - Then: Decline (`guest_wait_for_arrival`): "Your order has already shipped, so I can't cancel the {item_name} now. Once it arrives, contact us and we'll start a return."
+   - Then: Decline (`guest_wait_for_arrival`): "Your order has already shipped, so I can't cancel the {item_name}. Once it has arrived (or now, if it already has), contact us and we'll start a return."
    - Note: Guests with a shipped order must wait for arrival, then start a return.
    - Provenance: abcd:Order Issue/subflows/Manage Cancel/actions/3/subtext/1
 

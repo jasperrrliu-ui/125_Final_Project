@@ -43,6 +43,10 @@ Main fields:
 | `label_status` | `derived_from_construction` (CP1) or `provisional_engine` (CP2 and conversations). |
 | `notes` | Scoring notes, for example "expected order_id is the digits only". |
 
+Scoring rule from label review: when options have been offered, a refusal
+(`confirmation: no`) and dropping the request (`withdraw_active_request: true`)
+lead to the same outcome, so the scorer accepts either.
+
 A conversation case gives a simulated customer a `customer_brief`, `persona`,
 `goal`, `hidden_facts`, and `preference`, and expects the final ledger rows in
 `expected.ledger`. `reference_script` is one correct path through the
