@@ -67,6 +67,7 @@ class ChatState(TypedDict, total=False):
     extract_events: list[dict[str, Any]]
     cp1_events: list[dict[str, Any]]
     cp2_events: list[dict[str, Any]]
+    pending_question: dict[str, str] | None
 
 
 class Interpreter(Protocol):
@@ -99,6 +100,81 @@ def match_item(name: str | None, items: list[dict[str, Any]]) -> int | None:
         return None
     matches = [x for x in items if wanted <= _tokens(x["name"])]
     return matches[0]["item_index"] if len(matches) == 1 else None
+
+
+def normalize_order_id(value: str) -> str:
+    """Use the ten-digit order key when only display separators were added."""
+    raw = value.strip()
+    if re.fullmatch(r"#?[\d\s-]+", raw):
+        digits = re.sub(r"\D", "", raw)
+        if len(digits) == 10:
+            return digits
+    return raw
+
+
+def normalize_coupon_code(value: str) -> str:
+    """Canonicalize case and the demo's SAVE-number display spelling."""
+    raw = value.strip().upper()
+    if re.fullmatch(r"SAVE[\s-]+\d+", raw):
+        return "SAVE" + re.sub(r"\D", "", raw[4:])
+    return raw
+
+
+def _normalize_extraction(parsed: dict) -> dict:
+    """Normalize search keys before they are stored or passed to tools."""
+    parsed = deepcopy(parsed)
+    for target in [*(parsed.get("requests") or []), parsed.get("fields") or {}]:
+        if not isinstance(target, dict):
+            continue
+        for key, normalizer in (("order_id", normalize_order_id),
+                                ("coupon_code", normalize_coupon_code)):
+            if isinstance(target.get(key), str):
+                target[key] = normalizer(target[key])
+    return parsed
+
+
+def _recover_pending_answer(message: str, parsed: dict, state: ChatState) -> dict:
+    """Recover only an unambiguous answer the interpreter left blank."""
+    if parsed.get("requests") or parsed.get("out_of_scope"):
+        return parsed
+    pending = state.get("pending_question") or {}
+    requests = state.get("requests") or []
+    active = next((r for r in requests if r.get("id") == pending.get("request_id")
+                   and r.get("status") in ACTIVE_STATUSES), None)
+    if active is None:
+        return parsed
+    fields = dict(parsed.get("fields") or {})
+    asked = pending.get("asked")
+    if not fields.get("order_id"):
+        # A bare number answers the order question; an explicit typo can
+        # correct an order even after options have already been offered.
+        candidate = None
+        if asked == "order_id":
+            candidate = re.fullmatch(
+                r"\s*(?:(?:order(?:\s+(?:id|number))?\s*(?:is|:|#)\s*)?)"
+                r"(#?[\d\s-]+)[.!]?\s*", message, re.IGNORECASE)
+        if candidate is None and active.get("order_id"):
+            candidate = re.fullmatch(
+                r"\s*(?:oops,?\s*)?(?:typo|correction)\s*:\s*"
+                r"(#?[\d\s-]+)[.!]?\s*", message, re.IGNORECASE)
+        if candidate is not None:
+            order_id = normalize_order_id(candidate.group(1))
+            if re.fullmatch(r"\d{10}", order_id):
+                fields["order_id"] = order_id
+    if asked == "item" and not fields.get("item_name"):
+        order = active.get("order_result") or {}
+        items = (order.get("facts") or {}).get("items") or []
+        words = _tokens(message)
+        if not re.search(r"\b(?:not|no|don't|do not)\b|\?", message.casefold()):
+            matches = [item for item in items
+                       if (_tokens(item["name"]) - _STOPWORDS)
+                       and (_tokens(item["name"]) - _STOPWORDS) <= words]
+            if len(matches) == 1:
+                fields["item_name"] = matches[0]["name"].replace("_", " ")
+    if fields:
+        parsed = dict(parsed)
+        parsed["fields"] = fields
+    return parsed
 
 
 def _turn(state: ChatState) -> int:
@@ -208,7 +284,10 @@ def build_graph(
     def understand(state: ChatState) -> dict:
         latest = next((m.content for m in reversed(state["messages"])
                        if isinstance(m, HumanMessage)), "")
-        parsed = _checked_consent(str(latest), interpreter.extract(str(latest), state) or {}, state)
+        raw_parsed = interpreter.extract(str(latest), state) or {}
+        parsed = _normalize_extraction(raw_parsed)
+        parsed = _recover_pending_answer(str(latest), parsed, state)
+        parsed = _checked_consent(str(latest), parsed, state)
         requests = deepcopy(state.get("requests", []))
         parts: list[str] = []
         update: dict[str, Any] = {}
@@ -314,6 +393,7 @@ def build_graph(
             "turn": _turn(state),
             "message": str(latest),
             "parsed": _json_safe(parsed),
+            "raw_parsed": _json_safe(raw_parsed),
             "raised_request_ids": [r["id"] for r in requests[len(state.get("requests") or []):]],
             "applied_to_request_id": requests[index]["id"] if index is not None else None,
         })
@@ -331,6 +411,7 @@ def build_graph(
         claims = state.get("identity_claims") or {}
         turn = _turn(state)
         step, tool = "reply", None
+        pending_question = None
 
         def tool_arguments(planned_tool: str, request: dict | None) -> dict[str, Any]:
             if planned_tool == "verify_customer":
@@ -352,9 +433,11 @@ def build_graph(
                         "asked": asked})
 
         def ask(request: dict, text: str, asked: str) -> None:
+            nonlocal pending_question
             request["status"] = "waiting" if request["status"] != "offered" else "offered"
             parts.append(text)
             log(request, "reply", asked=asked)
+            pending_question = {"request_id": request["id"], "asked": asked}
 
         def close(request: dict, outcome: str, reason: str, message: str,
                   rule_id: str | None = None,
@@ -416,6 +499,11 @@ def build_graph(
             if "order_id" in targets:
                 if not request.get("order_id"):
                     ask(request, "Which order is this about? Please give me the order ID.",
+                        "order_id")
+                    break
+                if (not isinstance(request["order_id"], str)
+                        or not re.fullmatch(r"\d{10}", request["order_id"])):
+                    ask(request, "Please check the order ID. It should be 10 digits.",
                         "order_id")
                     break
                 if "order_result" not in request:
@@ -481,6 +569,8 @@ def build_graph(
                                selected_option_id=None, confirmation=None)
                 parts.append(_offer_text(offered))
                 log(request, "reply", asked="choose_and_confirm")
+                pending_question = {"request_id": request["id"],
+                                    "asked": "choose_and_confirm"}
                 cp2.append({"turn": turn, "request_id": request["id"],
                             "intent": request["intent"], "decision": "options",
                             "rule_id": decision.rule_id, "facts_used": decision.facts_used,
@@ -510,13 +600,17 @@ def build_graph(
                 request["confirmation"] = None
                 parts.append(f"Just to confirm: {chosen['summary']} Shall I go ahead? (yes/no)")
                 log(request, "reply", asked="confirm")
+                pending_question = {"request_id": request["id"], "asked": "confirm"}
                 break
             parts.append(_offer_text(offered))
             log(request, "reply", asked="choose_and_confirm")
+            pending_question = {"request_id": request["id"],
+                                "asked": "choose_and_confirm"}
             break
 
         return {"requests": requests, "next_step": step, "next_tool": tool,
-                "response_parts": parts, "cp1_events": cp1, "cp2_events": cp2}
+                "response_parts": parts, "cp1_events": cp1, "cp2_events": cp2,
+                "pending_question": pending_question}
 
     # ----------------------------------------------------------------- query
     def query(state: ChatState) -> dict:

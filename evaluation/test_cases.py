@@ -20,6 +20,28 @@ def _load(name):
 
 
 class SavedCasesTests(unittest.TestCase):
+    def test_search_key_normalization_and_pending_answer_recovery(self):
+        cases = {c["id"]: c for c in _load("cp1.jsonl")}
+        model_outputs = {
+            "cp1-order_id-02": {"fields": {"order_id": "#9844391353"}},
+            "cp1-order_id-05": {"fields": {"order_id": "124 657 2567"}},
+            "cp1-item-03": {},
+            "cp1-coupon_code-02": {"fields": {"coupon_code": "save19"}},
+            "cp1-coupon_code-04": {"fields": {"coupon_code": "SAVE-97"}},
+            "cp1-correction-03": {},
+        }
+        for case_id, extraction in model_outputs.items():
+            with self.subTest(case=case_id):
+                case = cases[case_id]
+                result = run_case(case, ExpectedInterpreter(extraction))
+                actual = [{k: e[k] for k in ("next_step", "planned_tool", "arguments", "asked")}
+                          for e in result["cp1_events"]]
+                self.assertEqual(actual, case["expected"]["cp1"])
+                actual_fields = result["extract_events"][0]["parsed"].get("fields", {})
+                expected_fields = case["expected"]["extraction"].get("fields", {})
+                self.assertEqual({k: str(v).casefold() for k, v in actual_fields.items()},
+                                 {k: str(v).casefold() for k, v in expected_fields.items()})
+
     def test_explicit_consent_guard_on_saved_cases(self):
         cases = {c["id"]: c for c in _load("cp2.jsonl")}
         tentative = run_case(cases["cp2-consent-05"], ExpectedInterpreter(
