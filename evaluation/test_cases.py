@@ -20,6 +20,15 @@ def _load(name):
 
 
 class SavedCasesTests(unittest.TestCase):
+    def test_explicit_consent_guard_on_saved_cases(self):
+        cases = {c["id"]: c for c in _load("cp2.jsonl")}
+        tentative = run_case(cases["cp2-consent-05"], ExpectedInterpreter(
+            {"confirmation": "yes", "selected_option": "return_by_mail"}))
+        self.assertEqual(tentative["ledger"], [])
+        self.assertEqual(tentative["cp1_events"][-1]["asked"], "confirm")
+        clear_yes = run_case(cases["cp2-consent-11"], ExpectedInterpreter({}))
+        self.assertEqual([row["outcome"] for row in clear_yes["ledger"]], ["simulated"])
+
     def test_counts_and_unique_ids(self):
         cases = _load("cp1.jsonl") + _load("cp2.jsonl") + _load("conversation.jsonl")
         self.assertEqual(len({c["id"] for c in cases}), len(cases))

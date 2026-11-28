@@ -9,7 +9,7 @@ from langgraph.checkpoint.sqlite import SqliteSaver
 
 from agent.action_log.action_ledger import ActionLedger
 from agent.action_log.policy_gate import PolicyGate
-from agent.retail_graph.graph import build_graph, match_item
+from agent.retail_graph.graph import _checked_consent, build_graph, match_item
 
 
 FELIX = {"email": "felix.hayes.0300@example.test"}  # guest; 0066041981 is Order Received
@@ -24,6 +24,8 @@ class ScriptedInterpreter:
         "account only": {"identity": {"account_id": "ACCT-000300"}},
         "order": {"fields": {"order_id": "0066041981"}},
         "yes": {"confirmation": "yes"},
+        "Maybe, I guess.": {"confirmation": "yes"},
+        "Yes, do it.": {},
         "no": {"confirmation": "no"},
         "drop it": {"withdraw_active_request": True},
         "cancel all": {"identity": FELIX,
@@ -116,6 +118,31 @@ class RetailGraphTests(unittest.TestCase):
         self.send("t4", "cancel")
         result = self.send("t4", "drop it")
         self.assertEqual(result["requests"][0]["status"], "customer_declined")
+
+    def test_consent_check_rejects_tentative_choice_and_recovers_explicit_replies(self):
+        offered = {"requests": [{"status": "offered"}]}
+        self.assertNotIn("confirmation", _checked_consent(
+            "Mail it back, I guess.", {"confirmation": "yes"}, offered))
+        self.assertNotIn("confirmation", _checked_consent(
+            "Yes, but not now.", {"confirmation": "yes"}, offered))
+        self.assertEqual(_checked_consent("Yes, do it.", {}, offered)["confirmation"], "yes")
+        self.assertEqual(_checked_consent("No, don't change anything.", {}, offered)
+                         ["confirmation"], "no")
+        self.assertTrue(_checked_consent("Actually, never mind, forget it.", {}, offered)
+                        ["withdraw_active_request"])
+        waiting = {"requests": [{"status": "waiting"}]}
+        self.assertNotIn("withdraw_active_request", _checked_consent(
+            "I don't have the number with me right now.",
+            {"withdraw_active_request": True, "confirmation": "no"}, waiting))
+
+    def test_tentative_reply_never_writes_and_clear_yes_can_finish(self):
+        self.send("t-consent", "cancel all")
+        waiting = self.send("t-consent", "Maybe, I guess.")
+        self.assertEqual(waiting["requests"][0]["status"], "offered")
+        self.assertEqual(self.ledger.list_conversation("t-consent"), [])
+        done = self.send("t-consent", "Yes, do it.")
+        self.assertEqual(done["requests"][0]["status"], "resolved")
+        self.assertEqual(len(self.ledger.list_conversation("t-consent")), 1)
 
     def test_two_requests_are_handled_in_turn(self):
         first = self.send("t5", "cancel and downgrade")
