@@ -104,7 +104,8 @@ class LabelingTests(unittest.TestCase):
             rows = label_cases.run("stand-in-labeler", {"cp1", "cp2", "conversation"}, fake, root)
             self.assertEqual(len(rows), len(self.tasks))
             self.assertEqual([r["case_id"] for r in rows if not r["agree"]], [disagree_on])
-            review = root / "stand-in-labeler" / "review.csv"
+            suffix = label_cases.output_suffix({"cp1", "cp2", "conversation"})
+            review = root / "stand-in-labeler" / f"review{suffix}.csv"
             reference = root / "reference_labels.jsonl"
             with self.assertRaises(SystemExit):  # the disagreement has no decision yet
                 label_cases.apply_review(review, reference)
@@ -117,12 +118,36 @@ class LabelingTests(unittest.TestCase):
                 writer = csv.DictWriter(fh, fieldnames=list(sheet[0]))
                 writer.writeheader()
                 writer.writerows(sheet)
+            label_cases.run("stand-in-labeler", {"cp1", "cp2", "conversation"}, _no_calls, root)
+            with open(review, encoding="utf-8-sig", newline="") as fh:
+                kept = [r["final"] for r in csv.DictReader(fh) if r["agree"] == "no"]
+            self.assertEqual(kept, ["model"])  # a rerun keeps the reviewer's decision
             labels = label_cases.apply_review(review, reference)
             changed = [x for x in labels if x["decided_by"] == "model"]
             self.assertEqual([(x["case_id"], x["label"]["outcome"]) for x in changed],
                              [(disagree_on, "decline")])
             self.assertEqual(sum(x["status"] == "agreed" for x in labels), len(labels) - 1)
             label_cases.run("stand-in-labeler", {"cp1", "cp2", "conversation"}, _no_calls, root)
+
+    def test_partial_runs_keep_separate_files_and_merge_references(self):
+        answers = {t["user"]: _as_model_answer(t) for t in self.tasks}
+
+        def fake(system, user, schema):
+            return answers[user]
+
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            reference = root / "reference_labels.jsonl"
+            label_cases.run("stand-in-labeler", {"cp2", "conversation"}, fake, root)
+            label_cases.run("stand-in-labeler", {"cp1"}, fake, root)
+            out = root / "stand-in-labeler"
+            self.assertTrue((out / "review.csv").exists() and (out / "review-cp1.csv").exists())
+            first = label_cases.apply_review(out / "review.csv", reference)
+            second = label_cases.apply_review(out / "review-cp1.csv", reference)
+            saved = reference.read_text(encoding="utf-8").splitlines()
+            self.assertEqual(len(saved), len(first) + len(second))
+            label_cases.apply_review(out / "review-cp1.csv", reference)  # idempotent
+            self.assertEqual(len(reference.read_text(encoding="utf-8").splitlines()), len(saved))
 
     def test_labeling_model_must_differ_from_agent_model(self):
         with self.assertRaises(SystemExit):

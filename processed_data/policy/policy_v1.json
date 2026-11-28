@@ -1,6 +1,6 @@
 {
   "policy_id": "retail_policy_v1",
-  "version": "1.1.0",
+  "version": "1.1.1",
   "status": "draft_for_review",
   "as_of": "2020-04-01",
   "as_of_note": "Fixed evaluation clock. Synthetic purchase dates run from 2019-07-06 to 2020-03-30, so this date gives each return window (30 days, 90 days, 6 months) both eligible and ineligible orders.",
@@ -222,7 +222,7 @@
           "outcome": {
             "type": "decline",
             "reason_code": "guest_wait_for_arrival",
-            "message": "Your order has already shipped, so I can't cancel the {item_name} now. Once it arrives, contact us and we'll start a return."
+            "message": "Your order has already shipped, so I can't cancel the {item_name}. Once it has arrived (or now, if it already has), contact us and we'll start a return."
           },
           "text": "Guests with a shipped order must wait for arrival, then start a return.",
           "provenance": ["abcd:Order Issue/subflows/Manage Cancel/actions/3/subtext/1"]

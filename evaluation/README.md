@@ -43,6 +43,13 @@ Main fields:
 | `label_status` | `derived_from_construction` (CP1) or `provisional_engine` (CP2 and conversations). |
 | `notes` | Scoring notes, for example "expected order_id is the digits only". |
 
+Scoring rule from label review: when options have been offered, a refusal
+(`confirmation: no`) and dropping the request (`withdraw_active_request: true`)
+lead to the same outcome, so the scorer accepts either.
+CP1 is scored on the resolved request (order, item, coupon, identity, facts,
+choice) rather than on where a value sits in the extraction: a value given
+with a new request may also appear in `fields` for that same request.
+
 A conversation case gives a simulated customer a `customer_brief`, `persona`,
 `goal`, `hidden_facts`, and `preference`, and expects the final ledger rows in
 `expected.ledger`. `reference_script` is one correct path through the
@@ -94,7 +101,9 @@ committed outputs can be checked against their prompts.
    decline / hand off / ask the customer first; what the customer's message
    means; each request's final outcome), and the script compares that with
    the engine-derived expectation. `labels/<model>/review.csv` lists the
-   disagreements first.
+   disagreements first. A run with other layers writes its own files
+   (`--layers cp1` gives `labels-cp1.jsonl` and `review-cp1.csv`), and a
+   rerun keeps the reviewer's decisions for rows whose labels did not change.
 
 3. **Review.** In `review.csv`, fill `final` for every row where
    `agree` is `no`: `engine`, `model`, or `custom` (with the label as JSON in
@@ -108,7 +117,9 @@ committed outputs can be checked against their prompts.
    ```
 
    This writes `labels/reference_labels.jsonl` (each label with who decided
-   it) and `reference_labels.source.json` (the hash of the review sheet).
+   it) and `reference_labels.source.json` (the hash of each review sheet).
+   Apply each sheet (`review.csv`, `review-cp1.csv`); labels from other
+   sheets are kept.
    Commit the `policy_audit/` and `labels/` folders, including the caches.
 
 If the policy changes after labeling, rerun step 2: the model's answers come
