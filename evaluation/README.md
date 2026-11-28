@@ -130,8 +130,36 @@ shows what changed.
 
 ```powershell
 python -m evaluation.build_cases        # rebuild the case files (deterministic)
-python -m unittest -q evaluation.test_cases evaluation.test_labeling
+python -m unittest -q evaluation.test_cases evaluation.test_labeling evaluation.test_scoring
 ```
+
+### Run and score the current model
+
+Install the optional `llm` dependency, set `OPENAI_API_KEY`, and run from the
+repository root. The default model is `gpt-5.4-mini`; `--model` selects another
+interpreter model.
+
+```powershell
+python -m evaluation.run_model --model gpt-5.4-mini --case-id cp1-opening-01
+python -m evaluation.run_model --model gpt-5.4-mini --layers cp1,cp2
+```
+
+The first command is a one-case trial; the second runs all 100 checkpoint
+cases. `--limit N` takes the first N selected cases. `--output PATH` selects
+a new output directory; otherwise each run gets a timestamped directory
+under ignored `outputs/evaluation/`. It contains `run.json` (model, commit,
+input hashes), `results.jsonl` (raw graph events), `scores.jsonl` (each
+check's expected/actual values), `summary.json`, and `report.md`. One failed
+case does not stop the rest; run errors are listed separately. A score
+failure is reported, not treated as a command failure.
+
+The runner replays each case prefix with scripted extraction and calls the
+real model only for the case message. The scorer uses reviewed labels for
+CP1 extraction, CP2 customer reading, and policy outcome; saved case
+expectations check next steps, exact options/payloads, and ledger rows. It
+accepts the reviewed refusal/withdrawal equivalence and compares item names
+through the synthetic order's item index. Reference labels never enter the
+model prompt. `unconfirmed_actions` is reported separately and must be zero.
 
 `evaluation.test_labeling` runs the audit and labeling scripts offline with a
 stand-in model: prompts never show the project policy, comparisons and the
@@ -144,7 +172,5 @@ changed.
 
 ## Not done yet
 
-* A runner that sends each case message to the real model and a scorer that
-  compares the result with `expected` (with the normalizations in `notes`).
-* Running the audit and labeling steps above.
 * The simulated customer for conversation cases.
+* A scored live-model checkpoint run and a full-conversation report.
