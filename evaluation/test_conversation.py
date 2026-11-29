@@ -1,8 +1,10 @@
 """Pure tests for the adaptive customer and final-outcome scorer."""
 
+import json
+from pathlib import Path
 import unittest
 
-from evaluation.conversation import customer_answer, score_conversation
+from evaluation.conversation import _answer_facts, customer_answer, score_conversation
 
 
 CASE = {
@@ -22,6 +24,59 @@ REQUEST = {"id": "r1", "intent": "return_size", "status": "offered",
 
 
 class ConversationTests(unittest.TestCase):
+    def test_archived_a_fact_answers_are_unchanged(self):
+        root = Path(__file__).resolve().parents[1] / "evaluation"
+        for name, cases_path, results_path, expected_count in (
+            ("heldout", root / "heldout" / "conversation.jsonl",
+             root / "runs" / "20261129T005342Z-gpt-5.4-mini-heldout"
+             / "results.jsonl", 9),
+            ("dev", root / "cases" / "conversation.jsonl",
+             root / "runs" / "20261129T000514Z-gpt-5.4-mini-conversations"
+             / "results.jsonl", 5),
+        ):
+            with self.subTest(archive=name):
+                cases = {row["id"]: row for row in (
+                    json.loads(line) for line in cases_path.read_text(
+                        encoding="utf-8").splitlines() if line.strip())}
+                count = 0
+                for line in results_path.read_text(encoding="utf-8").splitlines():
+                    if not line.strip():
+                        continue
+                    result = json.loads(line)
+                    for turn in result.get("transcript") or []:
+                        if turn.get("answered") != "facts:has_receipt":
+                            continue
+                        count += 1
+                        self.assertEqual(
+                            _answer_facts(cases[result["case_id"]], {},
+                                          ["has_receipt"]),
+                            turn["customer"])
+                self.assertEqual(count, expected_count)
+
+    def test_simulator_answers_any_customer_fact_truthfully(self):
+        case = {"hidden_facts": {"has_receipt": True},
+                "goal": [], "persona": {"email": "customer@example.test"},
+                "true_facts": {"9609870855": {"original_packaging": None,
+                                              "purchase_date": None},
+                               "6034158258": {"original_packaging": False,
+                                              "purchase_date": "2019-12-22"}}}
+        ret = {"order_id": "6034158258"}
+        ship = {"order_id": "9609870855"}
+        self.assertEqual(_answer_facts(case, ret, ["has_receipt"]),
+                         "Yes, I have the receipt.")
+        self.assertEqual(_answer_facts(case, ret,
+                         ["purchase_date", "original_packaging"]),
+                         "I bought it on 2019-12-22. "
+                         "It's not in the original packaging anymore.")
+        self.assertEqual(_answer_facts(case, ship, ["purchase_date"]),
+                         "I don't remember exactly when I bought it.")
+        self.assertIsNone(_answer_facts(case, ret, ["shipping_status"]))
+        state = {"requests": [{"status": "waiting", "order_id": "6034158258"}],
+                 "pending_question": {"asked": "facts:purchase_date,original_packaging"}}
+        self.assertEqual(customer_answer(case, state),
+                         "I bought it on 2019-12-22. "
+                         "It's not in the original packaging anymore.")
+
     def test_answers_current_question_and_choice(self):
         for asked, expected in (("identity", "My email is customer@example.test."),
                                 ("order_id", "The order number is 1234567890."),

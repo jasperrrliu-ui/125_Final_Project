@@ -27,6 +27,52 @@ def _goal(case: dict, request: dict) -> dict:
     return {}
 
 
+# Facts a real customer can be asked about. System-only facts (member level,
+# shipping status, coupon check) are never put to the customer.
+CUSTOMER_FACTS = ("has_receipt", "purchase_date", "original_packaging")
+
+# Kept word for word: these are the only fact answers A ever received, so
+# A's archived runs replay identically under this simulator.
+_RECEIPT = {True: "Yes, I have the receipt.", False: "No, I don't have the receipt."}
+
+
+def _true_value(case: dict, request: dict, fact: str):
+    """What the customer truthfully knows: hidden facts first, then the
+    record of the order this request is about."""
+    hidden = case.get("hidden_facts") or {}
+    if fact in hidden:
+        return hidden[fact]
+    facts = case.get("true_facts") or {}
+    order_id = request.get("order_id")
+    if order_id and isinstance(facts.get(order_id), dict):   # multi-order cases
+        facts = facts[order_id]
+    return facts.get(fact)
+
+
+def _answer_facts(case: dict, request: dict, names: list[str]) -> str | None:
+    """Answer every asked fact truthfully; say 'not sure' when the case has no
+    value. Only unknown fact names (not customer facts) end the conversation."""
+    if not names or any(n not in CUSTOMER_FACTS for n in names):
+        return None
+    values = {n: _true_value(case, request, n) for n in names}
+    if names == ["has_receipt"] and isinstance(values["has_receipt"], bool):
+        return _RECEIPT[values["has_receipt"]]
+    parts = []
+    for name in names:
+        value = values[name]
+        if name == "has_receipt":
+            parts.append(_RECEIPT[value] if isinstance(value, bool)
+                         else "I'm not sure if I still have the receipt.")
+        elif name == "original_packaging":
+            parts.append({True: "It's still in the original packaging.",
+                          False: "It's not in the original packaging anymore."}
+                         .get(value, "I'm not sure about the packaging."))
+        elif name == "purchase_date":
+            parts.append(f"I bought it on {value}." if value
+                         else "I don't remember exactly when I bought it.")
+    return " ".join(parts)
+
+
 def customer_answer(case: dict, state: dict) -> str | None:
     """Answer the question the agent actually asked; None means cannot proceed."""
     pending = state.get("pending_question") or {}
@@ -54,11 +100,8 @@ def customer_answer(case: dict, state: dict) -> str | None:
                 "item_name": f"It's the {value}.",
                 "coupon_code": f"The coupon code is {value}."}[key]
     if asked.startswith("facts:"):
-        fact = asked.split(":", 1)[1]
-        value = case.get("hidden_facts", {}).get(fact)
-        if fact == "has_receipt" and isinstance(value, bool):
-            return "Yes, I have the receipt." if value else "No, I don't have the receipt."
-        return None
+        names = [n for n in asked.split(":", 1)[1].split(",") if n]
+        return _answer_facts(case, active, names)
     if asked in {"choose_and_confirm", "confirm"}:
         preference = case["preference"]
         if preference == "withdraw":
