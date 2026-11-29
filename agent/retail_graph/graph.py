@@ -209,7 +209,8 @@ def _checked_consent(message: str, parsed: dict, state: ChatState) -> dict:
             position = ids.index(choice) + 1 if choice in ids else 0
             ordinal = ("first", "second", "third")[position - 1] if 1 <= position <= 3 else ""
             numbered = bool(position and re.search(
-                rf"\b(?:option|choice|number)\s*{position}\b|\b{ordinal}\s+one\b", text))
+                rf"\b(?:option|choice|number)\s*{position}\b|"
+                rf"\b{ordinal}\s+(?:one|option|choice)\b", text))
             named = [option_id for option_id in ids if option_id in cues
                      and re.search(cues[option_id], text)]
             grounded = "?" not in text and (named == [choice] or numbered)
@@ -708,3 +709,4 @@ def build_graph(
     builder.add_edge("authorize", "route")
     builder.add_edge("reply", END)
     return builder.compile(checkpointer=checkpointer)
+

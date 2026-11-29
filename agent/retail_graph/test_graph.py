@@ -156,6 +156,11 @@ class RetailGraphTests(unittest.TestCase):
                                  offered)
         self.assertEqual(chosen["selected_option"], "return_by_mail")
         self.assertEqual(chosen["confirmation"], "yes")
+        ordinal_choice = _checked_consent(
+            "The first option, yes, please go ahead.",
+            {"confirmation": "yes", "selected_option": "return_by_mail"}, offered)
+        self.assertEqual(ordinal_choice["selected_option"], "return_by_mail")
+        self.assertEqual(ordinal_choice["confirmation"], "yes")
         offered["requests"][0]["selected_option_id"] = "return_in_store"
         self.assertEqual(_checked_consent("Yes please.",
                                          {"confirmation": "yes", "selected_option": "return_by_mail"},
@@ -240,3 +245,4 @@ class RetailGraphTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
