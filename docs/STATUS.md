@@ -150,3 +150,22 @@ then review.
 * `agreed_for_review-cp1.md` lists the 55 agreed readings for a spot-check;
   CP1 reference labels are written after that.
 
+## 2026-11-28: frozen held-out conversations
+
+* `evaluation/heldout/`: 30 full-conversation cases for the final result.
+  No order, customer, or opening phrasing is shared with the development
+  cases (114 orders and 87 customers excluded); each case has its own
+  customer. They cover all eight request types, three two-request
+  conversations, and two handoffs (missing shipping status; Oracle with no
+  answer).
+* Each case was checked end to end with the real conversation runner and
+  scorer before freezing. The file hash is recorded in `manifest.json` and in
+  `evaluation/test_heldout.py`; `run_conversations --heldout` refuses an
+  edited file and appends every held-out run to `heldout/runs.jsonl`.
+* Fixed a scoring mismatch found while building them: the conversation
+  scorer named a handoff `handoff` while reviewed labels say `handed_off`,
+  so a correct handoff would have failed. The development conversations
+  have no handoffs, so their scores do not change.
+* Next: label with `label_cases --layers heldout`, review, apply; run once
+  when development is finished.
+

@@ -48,7 +48,7 @@ Use Python 3.11+ from the repository root. On Windows PowerShell:
 python -m venv .venv
 .\.venv\Scripts\python -m pip install -e ".[llm]"
 .\.venv\Scripts\python -m agent.retail_graph.smoke_agent --scripted
-.\.venv\Scripts\python -m unittest -q agent.action_log.test_action_ledger agent.action_log.test_policy_gate agent.policy.test_engine agent.retail_tools.test_read_tools agent.retail_tools.test_check_coupon agent.retail_graph.test_graph agent.oracle_demo.test_core evaluation.test_cases evaluation.test_labeling
+.\.venv\Scripts\python -m unittest -q agent.action_log.test_action_ledger agent.action_log.test_policy_gate agent.policy.test_engine agent.retail_tools.test_read_tools agent.retail_tools.test_check_coupon agent.retail_graph.test_graph agent.oracle_demo.test_core evaluation.test_cases evaluation.test_labeling evaluation.test_scoring evaluation.test_conversation evaluation.test_heldout
 ```
 
 The scripted smoke runs ten multi-turn conversations covering all eight

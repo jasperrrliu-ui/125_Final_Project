@@ -7,8 +7,9 @@ question. Reference labels are consulted only after the dialogue finishes.
 from __future__ import annotations
 
 ACTIVE = {"open", "waiting", "offered"}
+# Same vocabulary as the reviewed conversation labels (label_cases.RequestOutcome).
 FINAL = {"simulated": "action_completed", "declined": "declined_by_policy",
-         "customer_declined": "customer_declined", "handoff": "handoff"}
+         "customer_declined": "customer_declined", "handoff": "handed_off"}
 
 
 def _active(state: dict) -> dict | None:

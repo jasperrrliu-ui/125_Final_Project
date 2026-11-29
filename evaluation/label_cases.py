@@ -43,6 +43,8 @@ from evaluation.sources import CASES, GUIDELINES, ROOT, intent_source_text, sha2
 PROMPT_VERSION = "label-2026-11-28"
 OUT_ROOT = ROOT / "evaluation" / "labels"
 REFERENCE = OUT_ROOT / "reference_labels.jsonl"
+HELDOUT = ROOT / "evaluation" / "heldout"
+HELDOUT_REFERENCE = HELDOUT / "reference_labels.jsonl"
 AS_OF = "2020-04-01"
 
 Action = Literal["return_item", "cancel_item_and_refund", "refund_item_now",
@@ -156,9 +158,11 @@ def facts_text(facts: dict[str, Any], intent: str | None = None) -> str:
     elif intent and intent.startswith("return_"):
         lines.append("- Has the receipt: unknown (not stored; the customer has not said)")
     if "oracle_customer_right" in facts:
+        right = facts["oracle_customer_right"]
         lines.append("- Oracle check of the promo code (system): " + (
+            "no answer; the check is unavailable" if right is None else
             "Yes, the customer is right; the code should have worked"
-            if facts["oracle_customer_right"] else "No, the customer is wrong; the code was not valid"))
+            if right else "No, the customer is wrong; the code was not valid"))
     return "\n".join(lines)
 
 
@@ -366,6 +370,12 @@ def build_tasks(layers: set[str]) -> list[dict]:
         for case in _load("conversation.jsonl"):
             tasks.append({"case": case, "question": "conversation", "schema": ConversationLabel,
                           "user": conversation_prompt(case), "engine": engine_conversation(case)})
+    if "heldout" in layers:  # frozen held-out conversations (evaluation/heldout)
+        with open(HELDOUT / "conversation.jsonl", encoding="utf-8") as fh:
+            for case in map(json.loads, fh):
+                tasks.append({"case": case, "question": "conversation",
+                              "schema": ConversationLabel, "user": conversation_prompt(case),
+                              "engine": engine_conversation(case)})
     if "cp1" in layers:
         for case in _load("cp1.jsonl"):
             replay = _replay(case)
@@ -452,12 +462,16 @@ def run(model: str, layers: set[str], transport=None, out_root: Path = OUT_ROOT)
     return rows
 
 
-def apply_review(review_csv: Path, out_path: Path = REFERENCE) -> list[dict]:
+def apply_review(review_csv: Path, out_path: Path | None = None) -> list[dict]:
     """Turn a filled-in review sheet into reference labels.
 
     Labels from other review sheets already in ``out_path`` are kept; rows
-    for the same case and question are replaced.
+    for the same case and question are replaced. A held-out sheet
+    (review-heldout.csv) writes to evaluation/heldout/reference_labels.jsonl,
+    never to the development reference file.
     """
+    if out_path is None:
+        out_path = HELDOUT_REFERENCE if "heldout" in review_csv.name else REFERENCE
     labels_path = review_csv.parent / review_csv.name.replace("review", "labels", 1).replace(
         ".csv", ".jsonl")
     rows = {(r["case_id"], r["question"]): r for r in map(
@@ -512,7 +526,7 @@ def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     parser.add_argument("--model")
     parser.add_argument("--layers", default="cp2,conversation",
-                        help="Comma-separated: cp2, conversation, cp1 (default cp2,conversation)")
+                        help="Comma-separated: cp2, conversation, cp1, heldout (default cp2,conversation)")
     parser.add_argument("--apply-review", type=Path, metavar="REVIEW_CSV")
     args = parser.parse_args()
     if args.apply_review:
