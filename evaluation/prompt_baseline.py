@@ -124,7 +124,14 @@ class PolicyDecisionProvider:
         cache_key = sha256(json.dumps(view, ensure_ascii=False, default=str,
                                       sort_keys=True).encode("utf-8")).hexdigest()
         if cache_key in self._cache:
-            return self._cache[cache_key]
+            cached = self._cache[cache_key]
+            if cached.kind == "need" and any(n.source == "system" for n in cached.need):
+                # The lookup the model asked for already ran and changed nothing
+                # (e.g. a coupon check on a return). Asking again would loop the
+                # graph route -> query -> route until LangGraph's recursion limit.
+                return Decision(kind="handoff", rule_id="baseline_model",
+                                reason_code="model_requested_unavailable_fact")
+            return cached
         prompt = ("Evaluation date: 2020-04-01. Decide this request using only the "
                   "source guidelines below. If a required fact is pending, return "
                   "kind=need and its exact fact name. If you offer a return, include "

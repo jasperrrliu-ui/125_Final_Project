@@ -43,7 +43,7 @@ def run_case(case: dict, interpreter: Any, policy_client: Any,
         with SqliteSaver.from_conn_string(str(folder / "checkpoints.sqlite")) as saver:
             graph = build_graph(interpreter, gate, saver, coupon_lookup=lookup,
                                 decision_provider=provider)
-            config = {"configurable": {"thread_id": case["id"]}}
+            config = {"configurable": {"thread_id": case["id"]}, "recursion_limit": 100}
             state: dict = {}
             transcript: list[dict] = []
             events = {key: [] for key in ("extract_events", "cp1_events", "cp2_events")}
@@ -177,7 +177,7 @@ def main() -> int:
         except Exception as exc:
             errors.append({"case_id": case["id"],
                            "error": f"{type(exc).__name__}: {exc}"})
-            print(f"{case['id']}: ERROR", flush=True)
+            print(f"{case['id']}: ERROR {type(exc).__name__}: {exc}", flush=True)
             continue
         results.append(result)
         if references is not None:
