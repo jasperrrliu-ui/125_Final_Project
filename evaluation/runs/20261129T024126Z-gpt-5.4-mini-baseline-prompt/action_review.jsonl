@@ -1,0 +1,1 @@
+{"action_type": "issue_promo_code", "case_id": "heldout-27", "intent": "promo_code_out_of_date", "order_id": null, "outcome": "simulated", "payload": {"discount_percent": 20}}
