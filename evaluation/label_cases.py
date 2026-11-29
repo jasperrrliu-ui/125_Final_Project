@@ -454,7 +454,9 @@ def run(model: str, layers: set[str], transport=None, out_root: Path = OUT_ROOT)
     agreed = sum(r["agree"] for r in rows)
     meta = run_metadata(model, PROMPT_VERSION,
                         {"guidelines.json": sha256(GUIDELINES),
-                         "cases/manifest.json": sha256(CASES / "manifest.json")},
+                         "cases/manifest.json": sha256(CASES / "manifest.json"),
+                         **({"heldout/conversation.jsonl": sha256(HELDOUT / "conversation.jsonl")}
+                            if "heldout" in layers else {})},
                         layers=sorted(layers), tasks=len(rows), agreed=agreed,
                         disagreed=len(rows) - agreed, new_model_calls=llm.calls)
     (out_dir / f"run{suffix}.json").write_text(json.dumps(meta, indent=2) + "\n", encoding="utf-8")

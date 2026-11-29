@@ -131,9 +131,9 @@ SCENARIOS = [
     S(intent="promo_code_out_of_date", kind="options", rule="promo_platform_error", oracle=True,
       levels={"gold"}, pref="decline_offer", code=True, identity="name_zip",
       finals=["customer_declined"]),
-    S(intent="promo_code_out_of_date", kind="handoff", rule=None, oracle=None,
+    S(intent="promo_code_out_of_date", kind="options", rule="promo_member_goodwill", oracle=None,
       levels={"silver", "bronze", "gold"}, pref="accept", code=True, identity="email",
-      finals=["handed_off"]),
+      finals=["action_completed"]),
 ]
 PAIRS = [  # two requests from the same customer, both orders in the opening
     (S(intent_family="return", kind="options"), S(intent="manage_downgrade", kind="options",
