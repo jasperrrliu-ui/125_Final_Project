@@ -141,7 +141,7 @@ shows what changed.
 
 ```powershell
 python -m evaluation.build_cases        # rebuild the case files (deterministic)
-python -m unittest -q evaluation.test_cases evaluation.test_labeling evaluation.test_scoring
+python -m unittest -q evaluation.test_cases evaluation.test_labeling evaluation.test_scoring evaluation.test_conversation evaluation.test_heldout
 ```
 
 ### Run and score the current model
@@ -216,6 +216,14 @@ review sheet work, and reruns are served from the cache.
 change to the graph or to `policy_v1.json` makes it fail, the saved
 expectations are out of date: rebuild, check the diff, and relabel what
 changed.
+
+## Frozen held-out conversations
+
+`evaluation/heldout/` holds 30 full-conversation cases that share no order,
+customer, or opening phrasing with the development cases. They are frozen by
+hash, labeled with `label_cases --layers heldout`, and run only with
+`run_conversations --heldout`, which logs every run. See
+[`heldout/README.md`](heldout/README.md).
 
 ## Not done yet
 

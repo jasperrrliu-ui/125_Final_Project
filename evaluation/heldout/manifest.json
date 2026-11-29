@@ -1,0 +1,27 @@
+{
+  "by_final_outcome": {
+    "customer_declined": 6,
+    "declined": 8,
+    "handoff": 2,
+    "simulated": 17
+  },
+  "by_intent": {
+    "manage_cancel": 4,
+    "manage_cancel+return_size": 1,
+    "manage_downgrade": 4,
+    "manage_upgrade": 5,
+    "promo_code_invalid": 3,
+    "promo_code_out_of_date": 2,
+    "return_color": 3,
+    "return_color+manage_downgrade": 1,
+    "return_size": 3,
+    "return_size+manage_upgrade": 1,
+    "return_stain": 3
+  },
+  "cases": 30,
+  "conversation.jsonl_sha256": "2dd86aca9216556e40df42e708e37ab5fc3261c4dcd68709780664d45d18124f",
+  "excluded_dev_customers": 87,
+  "excluded_dev_orders": 114,
+  "policy_version": "1.1.1",
+  "seed": 20261128
+}

@@ -46,8 +46,8 @@ def _spoken(item_name: str) -> str:
     return f"{brand.replace('_', ' ').title()} {kind}".strip()
 
 
-def load_pool() -> list[dict[str, Any]]:
-    """Test and dev orders whose customer can be verified by email."""
+def load_pool(splits: frozenset[str] = frozenset({"test", "dev"})) -> list[dict[str, Any]]:
+    """Orders from the given ABCD splits whose customer can be verified by email."""
     flagged = {json.loads(line)["source_convo_id"]
                for line in open(SIM / "identity_review_flags.jsonl", encoding="utf-8")}
     db = sqlite3.connect(SIM / "synthetic_retail.sqlite")
@@ -56,7 +56,7 @@ def load_pool() -> list[dict[str, Any]]:
     pool = []
     for line in open(SIM / "source_cases.jsonl", encoding="utf-8"):
         src = json.loads(line)
-        if src["split"] not in {"test", "dev"} or src["source_convo_id"] in flagged:
+        if src["split"] not in splits or src["source_convo_id"] in flagged:
             continue
         customer = customers[src["customer_id"]]
         order = lookup_order(src["customer_id"], src["order_id"])
