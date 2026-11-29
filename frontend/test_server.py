@@ -2,6 +2,8 @@
 live chat through the real graph, policy engine and gate with a scripted
 interpreter (no model calls)."""
 
+from pathlib import Path
+import tempfile
 import unittest
 
 from fastapi.testclient import TestClient
@@ -27,7 +29,13 @@ class ScriptedInterpreter:
 class WebDemoTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        cls.client = TestClient(create_app(interpreter=ScriptedInterpreter()))
+        cls.tmp = tempfile.TemporaryDirectory()
+        cls.data = Path(cls.tmp.name)
+        cls.client = TestClient(create_app(interpreter=ScriptedInterpreter(), data_dir=cls.data))
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.tmp.cleanup()
 
     def test_page_and_status(self):
         self.assertIn("Retail Policy Agent", self.client.get("/").text)
@@ -64,6 +72,30 @@ class WebDemoTests(unittest.TestCase):
         self.assertEqual([(r["action_type"], r["outcome"]) for r in turns[2]["ledger"]],
                          [("initiate_return", "simulated")])
         self.assertEqual([t["turn"] for t in turns], [1, 2, 3])
+
+    def test_chats_are_kept_and_continue_after_a_restart(self):
+        sid = self.client.post("/api/session").json()["session_id"]
+        first, second, third = ScriptedInterpreter.TURNS
+        self.client.post("/api/chat", json={"session_id": sid, "message": first,
+                                            "customer": "conversation-03"})
+        # A new app on the same data folder stands in for a server restart.
+        restarted = TestClient(create_app(interpreter=ScriptedInterpreter(), data_dir=self.data))
+        for message in (second, third):
+            res = restarted.post("/api/chat", json={"session_id": sid, "message": message})
+            self.assertEqual(res.status_code, 200, res.text)
+        self.assertEqual(res.json()["turn"]["turn"], 3)
+        self.assertEqual(res.json()["turn"]["ledger"][0]["outcome"], "simulated")
+        saved = restarted.get(f"/api/sessions/{sid}").json()
+        self.assertEqual([t["customer"] for t in saved["turns"]], [first, second, third])
+        self.assertEqual(saved["customer"], "conversation-03")
+        summary = next(x for x in restarted.get("/api/sessions").json() if x["session_id"] == sid)
+        self.assertEqual((summary["turns"], summary["actions"]), (3, 1))
+        self.assertTrue((self.data / "action_events.sqlite").exists())
+
+    def test_session_ids_cannot_reach_other_files(self):
+        self.assertEqual(self.client.get("/api/sessions/..%2Fsecrets").status_code, 404)
+        self.assertEqual(self.client.post("/api/chat", json={
+            "session_id": "../x", "message": "hi"}).status_code, 422)
 
 
 if __name__ == "__main__":

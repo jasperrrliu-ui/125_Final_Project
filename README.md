@@ -97,8 +97,11 @@ python3 -m frontend.server          # then open http://127.0.0.1:8000
 ```
 
 Replay and evaluation read the archived runs in `evaluation/runs/` and need
-no API key. Live chat calls the model and needs `OPENAI_API_KEY`; its actions
-go to a throwaway simulated ledger. `python3 -m unittest frontend.test_server`
+no API key. Live chat calls the model and needs `OPENAI_API_KEY`. Live chats
+are kept locally under git-ignored `outputs/web/` (change with `--data-dir`):
+the simulated action ledger, graph checkpoints, and one JSONL log per chat
+with every turn's trace. "Past chats" reopens a chat, which can continue even
+after a server restart. Nothing touches real orders. `python3 -m unittest frontend.test_server`
 checks the API offline with a scripted interpreter.
 
 ## Current boundary

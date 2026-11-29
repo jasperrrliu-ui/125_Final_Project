@@ -218,8 +218,9 @@ async function loadCustomers() {
   pickCustomer(0);
 }
 
-function pickCustomer(index) {
+function pickCustomer(index, { keepChat = false } = {}) {
   state.customer = state.customers[index];
+  $("customer-select").value = String(index);
   const c = state.customer;
   const sit = $("situation");
   sit.replaceChildren(
@@ -232,12 +233,35 @@ function pickCustomer(index) {
   sugg.replaceChildren(el("span", { class: "muted small" }, "Try:"),
     ...[opening, "Yes, please go ahead.", "Actually, never mind."].map((s) =>
       el("button", { type: "button", onclick: () => { $("msg").value = s; $("msg").focus(); } }, s)));
-  newChat();
+  if (!keepChat) newChat();
+}
+
+async function loadHistory() {
+  const list = await api("/api/sessions");
+  const select = $("history-select");
+  const when = (iso) => new Date(iso).toLocaleString([], { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
+  const name = (cid) => state.customers.find((c) => c.case_id === cid)?.persona.name || "Customer";
+  select.replaceChildren(el("option", { value: "" }, list.length ? `Past chats (${list.length})…` : "No past chats yet"),
+    ...list.map((x) => el("option", { value: x.session_id, selected: x.session_id === state.sessionId },
+      `${when(x.updated_at)} · ${name(x.customer)} · ${x.turns} turn${x.turns === 1 ? "" : "s"}${x.actions ? ` · ${x.actions} action${x.actions === 1 ? "" : "s"}` : ""}`)));
+}
+
+async function openSession(sessionId) {
+  if (!sessionId) return;
+  const data = await api(`/api/sessions/${encodeURIComponent(sessionId)}`);
+  const index = state.customers.findIndex((c) => c.case_id === data.customer);
+  if (index >= 0) pickCustomer(index, { keepChat: true });
+  state.sessionId = data.session_id;
+  state.liveTurns = data.turns;
+  state.liveRequests = data.requests;
+  $("live-error").classList.add("hidden");
+  renderMessages(); renderTrace();
 }
 
 async function newChat() {
   state.liveTurns = []; state.liveRequests = []; state.sessionId = null;
   $("live-error").classList.add("hidden");
+  $("history-select").value = "";
   if (state.liveEnabled) state.sessionId = (await api("/api/session", { method: "POST" })).session_id;
   if (state.mode === "live") { renderMessages(); renderTrace(); }
 }
@@ -250,9 +274,10 @@ async function send(message) {
   updateComposer(); renderMessages();
   try {
     const res = await api("/api/chat", { method: "POST", headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ session_id: state.sessionId, message }) });
+      body: JSON.stringify({ session_id: state.sessionId, message, customer: state.customer?.case_id }) });
     state.liveTurns[state.liveTurns.length - 1] = res.turn;
     state.liveRequests = res.requests;
+    loadHistory().catch(() => {});
   } catch (err) {
     state.liveTurns.pop();
     $("msg").value = message;
@@ -360,6 +385,9 @@ function bind() {
   $("btn-reset").addEventListener("click", () => { state.replayTurn = 1; renderReplay(); });
   $("customer-select").addEventListener("change", (ev) => pickCustomer(Number(ev.target.value)));
   $("btn-new-chat").addEventListener("click", () => newChat());
+  $("history-select").addEventListener("change", (ev) => openSession(ev.target.value).catch((err) => {
+    $("live-error").textContent = err.message; $("live-error").classList.remove("hidden");
+  }));
   $("composer").addEventListener("submit", (ev) => {
     ev.preventDefault();
     const message = $("msg").value.trim();
@@ -374,6 +402,7 @@ async function boot() {
   state.liveEnabled = status.live_chat;
   $("model-pill").textContent = `policy v1.2.0 · ${status.model}`;
   await Promise.all([loadReplay(status.default_replay), loadCustomers(), loadEvaluation()]);
+  await loadHistory();
   setMode("replay");
 }
 

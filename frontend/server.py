@@ -13,7 +13,9 @@ Run from the repository root:
     python3 -m frontend.server            # http://127.0.0.1:8000
 
 Live chat needs OPENAI_API_KEY; replay and evaluation work without it.
-All actions are written to a throwaway simulated ledger.
+Live chats are kept under outputs/web/ (git-ignored): the simulated action
+ledger, the graph checkpoints (so a chat can continue after a restart), and
+one JSONL log per chat with every turn's trace. Nothing touches real orders.
 """
 
 from __future__ import annotations
@@ -21,11 +23,13 @@ from __future__ import annotations
 import argparse
 import json
 import os
+import re
 from pathlib import Path
 import tempfile
 import threading
 from typing import Any
 import uuid
+from datetime import datetime, timezone
 
 from fastapi import FastAPI, HTTPException
 from fastapi.responses import FileResponse
@@ -205,10 +209,49 @@ def _situation(brief: str) -> str:
     return " ".join(keep[1:]) if len(keep) > 1 else brief
 
 
+SESSION_ID = re.compile(r"web-[0-9a-f]{12}")
+
+
+class SessionLog:
+    """One JSONL file per web chat; readable without an API key."""
+
+    def __init__(self, folder: Path):
+        self.folder = folder
+        self.folder.mkdir(parents=True, exist_ok=True)
+
+    def path(self, session_id: str) -> Path:
+        if not SESSION_ID.fullmatch(session_id):
+            raise KeyError(session_id)
+        return self.folder / f"{session_id}.jsonl"
+
+    def load(self, session_id: str) -> list[dict]:
+        path = self.path(session_id)
+        return read_jsonl(path) if path.exists() else []
+
+    def append(self, session_id: str, record: dict) -> None:
+        with open(self.path(session_id), "a", encoding="utf-8", newline="\n") as fh:
+            fh.write(json.dumps(record, ensure_ascii=False, default=str) + "\n")
+
+    def summaries(self) -> list[dict]:
+        out = []
+        for path in self.folder.glob("web-*.jsonl"):
+            records = read_jsonl(path)
+            if not records:
+                continue
+            out.append({"session_id": path.stem, "customer": records[0].get("customer"),
+                        "first_message": records[0]["turn"]["customer"],
+                        "turns": len(records), "started_at": records[0]["at"],
+                        "updated_at": records[-1]["at"],
+                        "actions": sum(r["outcome"] == "simulated"
+                                       for rec in records for r in rec["turn"]["ledger"])})
+        return sorted(out, key=lambda x: x["updated_at"], reverse=True)
+
+
 class LiveAgent:
     """One graph for the server's lifetime; each browser session is a thread."""
 
-    def __init__(self, model: str | None = None, interpreter: Any | None = None):
+    def __init__(self, data_dir: Path, sessions: SessionLog, model: str | None = None,
+                 interpreter: Any | None = None):
         from langgraph.checkpoint.sqlite import SqliteSaver
         from agent.action_log.action_ledger import ActionLedger
         from agent.action_log.policy_gate import PolicyGate
@@ -218,8 +261,9 @@ class LiveAgent:
         from agent.retail_tools.check_coupon import check_coupon
         from evaluation.harness import coupon_lookup_for
 
-        self.folder = Path(tempfile.mkdtemp(prefix="retail-agent-web-"))
-        self.server, _, platform_db = prepare_oracle(self.folder)
+        # The local Oracle's coupon databases are disposable fixtures.
+        oracle_dir = Path(tempfile.mkdtemp(prefix="retail-agent-web-oracle-"))
+        self.server, _, platform_db = prepare_oracle(oracle_dir)
         oracle_url = f"http://127.0.0.1:{self.server.server_port}"
         # Coupon outcomes fixed by the dev and held-out cases; anything else
         # goes to the local Oracle adapter like the smoke run.
@@ -236,10 +280,13 @@ class LiveAgent:
             return check_coupon(customer_id, code, platform_db=platform_db,
                                 oracle_url=oracle_url, as_of=DEMO_TIME)
 
-        self.ledger = ActionLedger(self.folder / "action_events.sqlite")
+        data_dir.mkdir(parents=True, exist_ok=True)
+        self.sessions = sessions
+        self.model = model or os.getenv("RETAIL_AGENT_MODEL") or "gpt-5.4-mini"
+        self.ledger = ActionLedger(data_dir / "action_events.sqlite")
         gate = PolicyGate(self.ledger)
         self.policy_version = gate.version
-        self._saver_cm = SqliteSaver.from_conn_string(str(self.folder / "chat_state.sqlite"))
+        self._saver_cm = SqliteSaver.from_conn_string(str(data_dir / "chat_state.sqlite"))
         saver = self._saver_cm.__enter__()
         if interpreter is None:
             from agent.retail_graph.llm_interpreter import OpenAIInterpreter
@@ -247,9 +294,8 @@ class LiveAgent:
         self.graph = build_graph(interpreter, gate, saver,
                                  coupon_lookup=coupon_lookup)
         self.lock = threading.Lock()
-        self.turns: dict[str, int] = {}
 
-    def chat(self, session_id: str, message: str) -> dict:
+    def chat(self, session_id: str, message: str, customer: str | None = None) -> dict:
         from langchain_core.messages import HumanMessage
         with self.lock:
             before = len(self.ledger.list_conversation(session_id))
@@ -257,14 +303,17 @@ class LiveAgent:
                                       {"configurable": {"thread_id": session_id},
                                        "recursion_limit": 100})
             rows = self.ledger.list_conversation(session_id)[before:]
-            turn = self.turns.get(session_id, 0) + 1
-            self.turns[session_id] = turn
+            turn = len(self.sessions.load(session_id)) + 1
         events = {k: state.get(k) or [] for k in ("extract_events", "cp1_events", "cp2_events")}
         graph_turn = max((e.get("turn", 0) for e in events["extract_events"]), default=turn)
         trace = turn_trace(graph_turn, message, state.get("reply_text", ""), events, rows)
         trace["turn"] = turn
-        return {"session_id": session_id, "turn": trace,
-                "requests": _requests(state.get("requests") or [])}
+        requests = _requests(state.get("requests") or [])
+        self.sessions.append(session_id, {
+            "at": datetime.now(timezone.utc).isoformat(), "customer": customer,
+            "model": self.model, "policy_version": self.policy_version,
+            "turn": trace, "requests": requests})
+        return {"session_id": session_id, "turn": trace, "requests": requests}
 
 
 # ----------------------------------------------------------------------- app
@@ -272,11 +321,16 @@ class LiveAgent:
 class ChatIn(BaseModel):
     session_id: str = Field(min_length=1, max_length=80)
     message: str = Field(min_length=1, max_length=2000)
+    customer: str | None = Field(default=None, max_length=40)
 
 
-def create_app(model: str | None = None, interpreter: Any | None = None) -> FastAPI:
-    """interpreter: inject a deterministic one for tests; default is the LLM."""
+def create_app(model: str | None = None, interpreter: Any | None = None,
+               data_dir: Path | None = None) -> FastAPI:
+    """interpreter: inject a deterministic one for tests; default is the LLM.
+    data_dir: where live chats are kept; default outputs/web."""
     app = FastAPI(title="Retail Policy Agent")
+    data_dir = data_dir or ROOT / "outputs" / "web"
+    sessions = SessionLog(data_dir / "sessions")
     live: dict[str, LiveAgent] = {}
     live_lock = threading.Lock()
 
@@ -286,7 +340,7 @@ def create_app(model: str | None = None, interpreter: Any | None = None) -> Fast
                                      "Replay and Evaluation still work.")
         with live_lock:
             if "agent" not in live:
-                live["agent"] = LiveAgent(model, interpreter)
+                live["agent"] = LiveAgent(data_dir, sessions, model, interpreter)
             return live["agent"]
 
     @app.get("/api/status")
@@ -314,11 +368,28 @@ def create_app(model: str | None = None, interpreter: Any | None = None) -> Fast
     def new_session() -> dict:
         return {"session_id": f"web-{uuid.uuid4().hex[:12]}"}
 
+    @app.get("/api/sessions")
+    def list_sessions() -> list[dict]:
+        return sessions.summaries()
+
+    @app.get("/api/sessions/{session_id}")
+    def get_session(session_id: str) -> dict:
+        try:
+            records = sessions.load(session_id)
+        except KeyError:
+            raise HTTPException(404, "Unknown chat")
+        if not records:
+            raise HTTPException(404, "Unknown chat")
+        return {"session_id": session_id, "customer": records[0].get("customer"),
+                "turns": [r["turn"] for r in records], "requests": records[-1]["requests"]}
+
     @app.post("/api/chat")
     def post_chat(body: ChatIn) -> dict:
+        if not SESSION_ID.fullmatch(body.session_id):
+            raise HTTPException(422, "Bad session id")
         live_agent = agent()
         try:
-            return live_agent.chat(body.session_id, body.message)
+            return live_agent.chat(body.session_id, body.message, body.customer)
         except Exception as exc:  # surface model/network errors to the page
             raise HTTPException(502, f"{type(exc).__name__}: {exc}")
 
@@ -335,9 +406,11 @@ def main() -> None:
     parser.add_argument("--host", default="127.0.0.1")
     parser.add_argument("--port", type=int, default=8000)
     parser.add_argument("--model", default=os.getenv("RETAIL_AGENT_MODEL"))
+    parser.add_argument("--data-dir", type=Path, default=ROOT / "outputs" / "web",
+                        help="Where live chats, checkpoints and the ledger are kept")
     args = parser.parse_args()
     import uvicorn
-    uvicorn.run(create_app(args.model), host=args.host, port=args.port)
+    uvicorn.run(create_app(args.model, data_dir=args.data_dir), host=args.host, port=args.port)
 
 
 if __name__ == "__main__":
