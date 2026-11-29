@@ -197,6 +197,17 @@ turn for the same request. Read `results.jsonl` for full transcripts and graph
 events when a case fails. This simulator covers the scripted customer goals;
 it does not measure how naturally a human would respond to arbitrary wording.
 
+To re-score saved full-conversation transcripts after a scorer change without
+calling the model:
+
+```bash
+python -m evaluation.rescore_conversations PATH_TO_RUN --output PATH_TO_NEW_DIRECTORY
+```
+
+The command checks the case and label hashes against the original run and
+writes corrected `scores.jsonl`, `summary.json`, `report.md`, and provenance
+`run.json`; it does not replace the original files.
+
 `evaluation.test_labeling` runs the audit and labeling scripts offline with a
 stand-in model: prompts never show the project policy, comparisons and the
 review sheet work, and reruns are served from the cache.
