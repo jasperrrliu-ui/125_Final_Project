@@ -9,6 +9,7 @@ import os
 from pathlib import Path
 import re
 import tempfile
+from time import perf_counter
 from typing import Any
 
 from evaluation.conversation import _active, customer_answer
@@ -50,7 +51,10 @@ def run_case(case: dict, interpreter: Any, policy_client: Any,
             pending: dict = {}
             stop_reason = "turn_limit"
             for turn in range(1, case["max_turns"] + 1):
+                started = perf_counter()
                 state = graph.invoke({"messages": [HumanMessage(content=message)]}, config)
+                print(f"  turn {turn}: {perf_counter() - started:.1f}s, "
+                      f"{len(provider.calls)} policy calls so far", flush=True)
                 transcript.append({"turn": turn, "customer": message,
                                    "agent": state.get("reply_text", ""),
                                    "answered": pending.get("asked"),

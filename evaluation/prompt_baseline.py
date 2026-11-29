@@ -43,6 +43,7 @@ class OpenAIPolicyClient:
 
     def __init__(self, model: str):
         from langchain_openai import ChatOpenAI
+        from agent.retail_graph.llm_interpreter import request_limits
         from pydantic import BaseModel, ConfigDict, Field
         from typing import Literal
 
@@ -61,7 +62,7 @@ class OpenAIPolicyClient:
             message: str | None = None
             reason_code: str | None = None
 
-        self.extractor = ChatOpenAI(model=model).with_structured_output(
+        self.extractor = ChatOpenAI(model=model, **request_limits()).with_structured_output(
             ProposedDecision, method="function_calling", strict=False)
 
     def generate(self, prompt: str) -> dict[str, Any]:
