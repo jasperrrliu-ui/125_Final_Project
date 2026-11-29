@@ -7,11 +7,11 @@ from types import SimpleNamespace
 import unittest
 
 from agent.action_log.action_ledger import ActionLedger
-from agent.policy.engine import Fact, FactRequest
+from agent.policy.engine import FactRequest
 from evaluation.prompt_baseline import (BaselineSimulationGate,
     PolicyDecisionProvider, PolicyPromptSources)
 from evaluation.score_policy_ab import load_a_operations, score_case
-from evaluation.run_prompt_baseline import _record_heldout_run
+from evaluation.run_prompt_baseline import _diagnostics, _record_heldout_run
 
 
 class FakeClient:
@@ -47,21 +47,23 @@ class PolicyBaselineTests(unittest.TestCase):
             "payload": {"amount_cents": 800}, "summary": "Credit the shipping fee."}]})
         provider = PolicyDecisionProvider(client, self.sources)
         request = {"id": "r1", "intent": "manage_downgrade",
-                   "order_id": "1234567890"}
-        state = {"extract_events": [{"message": "Please use slower shipping.",
+                   "order_id": "1234567890",
+                   "order_result": {"status": "found", "facts": {
+                       "shipping_status": "shipped"}}}
+        state = {"customer_id": "C1", "member_level": "gold",
+                 "extract_events": [{"message": "Please use slower shipping.",
                  "raised_request_ids": ["r1"]}]}
-        facts = {"shipping_status": Fact("shipping_status", "shipped", "system")}
-        first = provider.decide(intent="manage_downgrade", facts=facts, context={},
+        first = provider.decide(intent="manage_downgrade", facts={}, context={},
                                 request=request, state=state)
-        second = provider.decide(intent="manage_downgrade", facts=facts, context={},
+        second = provider.decide(intent="manage_downgrade", facts={}, context={},
                                  request=request, state=state)
         self.assertEqual(first, second)
         self.assertEqual(len(client.prompts), 1)
         self.assertEqual(first.options[0].payload, {"amount_cents": 800})
         self.assertIn("Manage Downgrade", client.prompts[0])
-        provider.decide(intent="manage_downgrade",
-                        facts={"shipping_status": Fact("shipping_status", "delivered", "system")},
-                        context={}, request=request, state=state)
+        request["order_result"]["facts"]["shipping_status"] = "delivered"
+        provider.decide(intent="manage_downgrade", facts={}, context={},
+                        request=request, state=state)
         self.assertEqual(len(client.prompts), 2)
 
     def test_prompt_mode_supplies_all_supported_subflows(self):
@@ -74,18 +76,49 @@ class PolicyBaselineTests(unittest.TestCase):
         self.assertIn("Manage Upgrade", client.prompts[0])
         self.assertIn("Promo Code Out of Date", client.prompts[0])
 
-    def test_repeated_system_need_hands_off_instead_of_looping(self):
-        oracle = FactRequest("oracle_customer_right", "system", tool="check_coupon")
+    def test_return_without_coupon_never_checks_coupon_or_exposes_system_pending(self):
+        order_calls, coupon_calls = [], []
+        client = FakeClient({"kind": "need", "need": ["oracle_customer_right"]})
+        def read_order(customer_id, order_id):
+            order_calls.append((customer_id, order_id))
+            return {"status": "found", "facts": {
+                "packaging": "yes", "purchase_date": "2020-01-24"}}
         provider = PolicyDecisionProvider(
-            FakeClient({"kind": "need", "need": ["oracle_customer_right"]}), self.sources)
-        kwargs = dict(intent="return_size", facts={"oracle_customer_right": oracle},
-                      context={}, request={"id": "r1", "order_id": "1"}, state={})
-        self.assertEqual(provider.decide(**kwargs).kind, "need")
-        # Same records after the lookup ran: the graph would loop route -> query.
-        repeat = provider.decide(**kwargs)
-        self.assertEqual((repeat.kind, repeat.reason_code),
-                         ("handoff", "model_requested_unavailable_fact"))
-        self.assertEqual(len(provider.client.prompts), 1)
+            client, self.sources,
+            coupon_lookup=lambda *args: coupon_calls.append(args),
+            order_lookup=read_order)
+        request = {"id": "r1", "intent": "return_size", "order_id": "1234567890"}
+        decision = provider.decide(intent="return_size", facts={}, context={},
+                                   request=request, state={"customer_id": "C1",
+                                                           "member_level": "gold"})
+        self.assertEqual(coupon_calls, [])
+        self.assertEqual(order_calls, [("C1", "1234567890")])
+        self.assertEqual(request["order_result"]["status"], "found")
+        self.assertEqual((decision.kind, decision.reason_code),
+                         ("handoff", "model_requested_unaskable_fact"))
+        self.assertNotIn('"oracle_customer_right"', client.prompts[0].split(
+                         "Request and observed records:\n", 1)[1].split(
+                         "\n\nSource guidelines:", 1)[0])
+        self.assertIn('"original_packaging": {"source": "system", '
+                      '"status": "known", "value": true}', client.prompts[0])
+
+    def test_promo_without_order_checks_coupon_but_never_order(self):
+        order_calls, coupon_calls = [], []
+        client = FakeClient({"kind": "handoff", "reason_code": "test"})
+        provider = PolicyDecisionProvider(
+            client, self.sources,
+            order_lookup=lambda *args: order_calls.append(args),
+            coupon_lookup=lambda *args: (coupon_calls.append(args) or
+                {"status": "resolved", "customer_right": True}))
+        request = {"id": "r1", "intent": "promo_code_invalid", "coupon_code": "SAVE20"}
+        provider.decide(intent="promo_code_invalid", facts={}, context={},
+                        request=request, state={"customer_id": "C1",
+                                                "member_level": "gold"})
+        self.assertEqual(order_calls, [])
+        self.assertEqual(coupon_calls, [("C1", "SAVE20")])
+        self.assertEqual(request["coupon_result"]["status"], "resolved")
+        self.assertIn('"oracle_customer_right": {"source": "system", '
+                      '"status": "known", "value": true}', client.prompts[0])
 
     def test_need_only_accepts_pending_fact_and_gate_never_checks_policy(self):
         needed = FactRequest("has_receipt", "customer", question="Do you have the receipt?")
@@ -94,7 +127,18 @@ class PolicyBaselineTests(unittest.TestCase):
         self.assertEqual(decision.need, (needed,))
         invalid = PolicyDecisionProvider._parse({"kind": "need", "need": ["missing"]},
                                                 {"has_receipt": needed})
-        self.assertEqual(invalid.kind, "handoff")
+        self.assertEqual((invalid.kind, invalid.reason_code),
+                         ("handoff", "model_requested_unaskable_fact"))
+        system_need = FactRequest("shipping_status", "system", tool="order")
+        decision = PolicyDecisionProvider._parse(
+            {"kind": "need", "need": ["shipping_status"]},
+            {"shipping_status": system_need})
+        self.assertEqual((decision.kind, decision.reason_code),
+                         ("handoff", "model_requested_unaskable_fact"))
+        alias = PolicyDecisionProvider._parse(
+            {"kind": "need", "need": ["shipping status"]},
+            {"shipping_status": system_need})
+        self.assertEqual(alias.reason_code, "model_requested_unaskable_fact")
         with tempfile.TemporaryDirectory() as tmp:
             ledger = ActionLedger(Path(tmp) / "actions.sqlite")
             gate = BaselineSimulationGate(ledger)
@@ -195,6 +239,17 @@ class PolicyBaselineTests(unittest.TestCase):
             self.assertEqual(row["mode"], "prompt")
             self.assertEqual(row["passed"], 27)
             self.assertFalse(row["partial"])
+
+    def test_diagnostics_count_requested_customer_facts(self):
+        result = {"case_id": "c1", "stop_reason": "completed",
+                  "transcript": [{"turn": 1}],
+                  "policy_decision_calls": [
+                      {"raw_decision": {"kind": "need", "need": ["has_receipt"]}}],
+                  "ledger": [{"reason_code": "model_requested_unaskable_fact",
+                              "outcome": "handoff"}]}
+        diagnostics = _diagnostics([result], [], 1)
+        self.assertEqual(diagnostics["model_need_facts"], {"has_receipt": 1})
+        self.assertEqual(diagnostics["unaskable_fact_handoffs"], 1)
 
 
 if __name__ == "__main__":

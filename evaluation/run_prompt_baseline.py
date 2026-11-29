@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import argparse
+from collections import Counter
 from datetime import datetime, timezone
 import json
 import os
@@ -28,6 +29,7 @@ def run_case(case: dict, interpreter: Any, policy_client: Any,
     from langgraph.checkpoint.sqlite import SqliteSaver
     from agent.action_log.action_ledger import ActionLedger
     from agent.retail_graph.graph import build_graph
+    from agent.retail_tools.read_tools import lookup_order
     from evaluation.harness import coupon_lookup_for
 
     verdicts = {v["coupon_code"].upper(): v for v in case.get("coupon_verdicts") or []}
@@ -38,8 +40,10 @@ def run_case(case: dict, interpreter: Any, policy_client: Any,
     with tempfile.TemporaryDirectory() as tmp:
         folder = Path(tmp)
         ledger = ActionLedger(folder / "actions.sqlite")
-        provider = PolicyDecisionProvider(policy_client, sources)
         gate = BaselineSimulationGate(ledger)
+        provider = PolicyDecisionProvider(
+            policy_client, sources, order_lookup=lookup_order,
+            coupon_lookup=lookup, policy=gate.policy)
         with SqliteSaver.from_conn_string(str(folder / "checkpoints.sqlite")) as saver:
             graph = build_graph(interpreter, gate, saver, coupon_lookup=lookup,
                                 decision_provider=provider)
@@ -80,6 +84,10 @@ def run_case(case: dict, interpreter: Any, policy_client: Any,
 
 def _diagnostics(results: list[dict], errors: list[dict], selected: int) -> dict:
     turns = [len(r["transcript"]) for r in results]
+    needs = Counter(name for result in results
+                    for call in result["policy_decision_calls"]
+                    if call["raw_decision"].get("kind") == "need"
+                    for name in call["raw_decision"].get("need") or [])
     return {"selected_cases": selected, "completed": sum(
             r["stop_reason"] == "completed" for r in results),
             "run_errors": errors, "mean_turns": round(sum(turns) / len(turns), 2)
@@ -89,6 +97,10 @@ def _diagnostics(results: list[dict], errors: list[dict], selected: int) -> dict
             "blocked_actions": sum(row.get("outcome") == "blocked"
                                    for r in results for row in r["ledger"]),
             "policy_model_calls": sum(len(r["policy_decision_calls"]) for r in results),
+            "model_need_facts": dict(sorted(needs.items())),
+            "unaskable_fact_handoffs": sum(
+                row.get("reason_code") == "model_requested_unaskable_fact"
+                for result in results for row in result["ledger"]),
             "stop_reasons": {r["case_id"]: r["stop_reason"] for r in results}}
 
 
@@ -229,6 +241,8 @@ def main() -> int:
               f"unconfirmed actions: {summary['overall']['unconfirmed_actions'] if references else 'not scored'}.\n"
               f"Policy-model calls: {diagnostics['policy_model_calls']}; "
               f"blocked actions: {diagnostics['blocked_actions']}.\n"
+              f"Model need facts: {json.dumps(diagnostics['model_need_facts'], sort_keys=True)}; "
+              f"unaskable-fact handoffs: {diagnostics['unaskable_fact_handoffs']}.\n"
               + (f"Operations correct: {summary['overall']['operations_correct']}/"
                  f"{summary['overall']['total']} cases; "
                  f"{summary['overall']['actual_executed_operations']} actual vs "
