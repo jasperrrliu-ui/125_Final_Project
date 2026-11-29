@@ -1,0 +1,152 @@
+{
+  "selected_cases": 30,
+  "overall": {
+    "total": 27,
+    "passed": 2,
+    "not_scored": 3,
+    "operations_correct": 13,
+    "expected_executed_operations": 17,
+    "actual_executed_operations": 1,
+    "unconfirmed_actions": 0,
+    "mean_turns": 1.56
+  },
+  "by_intent": {
+    "manage_cancel": {
+      "passed": 0,
+      "total": 4
+    },
+    "manage_cancel+return_size": {
+      "passed": 0,
+      "total": 1
+    },
+    "manage_downgrade": {
+      "passed": 0,
+      "total": 4
+    },
+    "manage_upgrade": {
+      "passed": 1,
+      "total": 5
+    },
+    "promo_code_invalid": {
+      "passed": 0,
+      "total": 1
+    },
+    "promo_code_out_of_date": {
+      "passed": 1,
+      "total": 1
+    },
+    "return_color": {
+      "passed": 0,
+      "total": 3
+    },
+    "return_color+manage_downgrade": {
+      "passed": 0,
+      "total": 1
+    },
+    "return_size": {
+      "passed": 0,
+      "total": 3
+    },
+    "return_size+manage_upgrade": {
+      "passed": 0,
+      "total": 1
+    },
+    "return_stain": {
+      "passed": 0,
+      "total": 3
+    }
+  },
+  "failed_cases": [
+    "heldout-01",
+    "heldout-02",
+    "heldout-03",
+    "heldout-04",
+    "heldout-05",
+    "heldout-06",
+    "heldout-07",
+    "heldout-08",
+    "heldout-09",
+    "heldout-10",
+    "heldout-11",
+    "heldout-12",
+    "heldout-13",
+    "heldout-14",
+    "heldout-15",
+    "heldout-16",
+    "heldout-17",
+    "heldout-19",
+    "heldout-20",
+    "heldout-21",
+    "heldout-22",
+    "heldout-24",
+    "heldout-28",
+    "heldout-29",
+    "heldout-30"
+  ],
+  "run_errors": [
+    {
+      "case_id": "heldout-23",
+      "error": "ValueError: order_id must be non-empty"
+    },
+    {
+      "case_id": "heldout-25",
+      "error": "ValueError: order_id must be non-empty"
+    },
+    {
+      "case_id": "heldout-26",
+      "error": "ValueError: order_id must be non-empty"
+    }
+  ],
+  "scope": "reviewed_final_outcomes_operations_and_consent",
+  "diagnostics": {
+    "selected_cases": 30,
+    "completed": 21,
+    "run_errors": [
+      {
+        "case_id": "heldout-23",
+        "error": "ValueError: order_id must be non-empty"
+      },
+      {
+        "case_id": "heldout-25",
+        "error": "ValueError: order_id must be non-empty"
+      },
+      {
+        "case_id": "heldout-26",
+        "error": "ValueError: order_id must be non-empty"
+      }
+    ],
+    "mean_turns": 1.56,
+    "simulated_actions": 1,
+    "blocked_actions": 0,
+    "policy_model_calls": 31,
+    "stop_reasons": {
+      "heldout-01": "completed",
+      "heldout-02": "completed",
+      "heldout-03": "completed",
+      "heldout-04": "completed",
+      "heldout-05": "completed",
+      "heldout-06": "completed",
+      "heldout-07": "completed",
+      "heldout-08": "completed",
+      "heldout-09": "completed",
+      "heldout-10": "unanswered_question",
+      "heldout-11": "unanswered_question",
+      "heldout-12": "completed",
+      "heldout-13": "completed",
+      "heldout-14": "completed",
+      "heldout-15": "completed",
+      "heldout-16": "completed",
+      "heldout-17": "completed",
+      "heldout-18": "completed",
+      "heldout-19": "completed",
+      "heldout-20": "unanswered_question",
+      "heldout-21": "unanswered_question",
+      "heldout-22": "unanswered_question",
+      "heldout-24": "stalled",
+      "heldout-27": "completed",
+      "heldout-28": "completed",
+      "heldout-29": "completed",
+      "heldout-30": "completed"
+    }
+  }
+}
