@@ -1,6 +1,6 @@
 {
   "policy_id": "retail_policy_v1",
-  "version": "1.1.1",
+  "version": "1.2.0",
   "status": "draft_for_review",
   "as_of": "2020-04-01",
   "as_of_note": "Fixed evaluation clock. Synthetic purchase dates run from 2019-07-06 to 2020-03-30, so this date gives each return window (30 days, 90 days, 6 months) both eligible and ineligible orders.",
@@ -348,19 +348,16 @@
         },
         {
           "id": "promo_member_goodwill",
-          "when": {"all": [
-            {"fact": "member_level", "in_constant": "members"},
-            {"fact": "oracle_customer_right", "eq": false}
-          ]},
+          "when": {"fact": "member_level", "in_constant": "members"},
           "outcome": {"type": "options", "options": [
             {
               "option_id": "issue_code_goodwill",
               "action": "issue_promo_code",
               "payload": {"discount_percent": "$const.promo_discount_percent"},
-              "summary": "Your original code can't be used, but as a valued {member_level} member I can issue a new code for {promo_discount_percent}% off your next purchase."
+              "summary": "As a valued {member_level} member, I can issue a new code for {promo_discount_percent}% off your next purchase."
             }
           ]},
-          "text": "If the Oracle says No, members get a new code even though the original code was not valid. Without an Oracle answer this rule cannot apply, so the request is handed off (G4).",
+          "text": "Members get a new code when the Oracle says No or gives no answer. Either Oracle answer leads to a new code for a member (Yes: Promo Code 2.3; No: 3.2), so a missing answer does not change the outcome. A Yes is handled by promo_platform_error first.",
           "provenance": ["abcd:Purchase Dispute/subflows/Promo Code Invalid/actions/3", "abcd:Purchase Dispute/subflows/Promo Code Invalid/actions/3/subtext/2"]
         },
         {

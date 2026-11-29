@@ -2,8 +2,8 @@
   "by_final_outcome": {
     "customer_declined": 6,
     "declined": 8,
-    "handoff": 2,
-    "simulated": 17
+    "handoff": 1,
+    "simulated": 18
   },
   "by_intent": {
     "manage_cancel": 4,
@@ -19,9 +19,9 @@
     "return_stain": 3
   },
   "cases": 30,
-  "conversation.jsonl_sha256": "2dd86aca9216556e40df42e708e37ab5fc3261c4dcd68709780664d45d18124f",
+  "conversation.jsonl_sha256": "90bb15f2b4b52ebfcf88de909601b7dd82c024b3fca9ac921e2b18f19bfa293a",
   "excluded_dev_customers": 87,
   "excluded_dev_orders": 114,
-  "policy_version": "1.1.1",
+  "policy_version": "1.2.0",
   "seed": 20261128
 }

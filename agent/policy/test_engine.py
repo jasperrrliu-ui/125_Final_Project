@@ -79,16 +79,17 @@ class EngineTests(unittest.TestCase):
         self.assertEqual(decision.options[0].payload,
                          {"delivery_window": "tomorrow", "charge_amount_cents": 2000})
 
-    def test_promo_without_oracle_answer_hands_off(self):
-        # ABCD reaches the membership step only after the Oracle says No
-        # (Promo Code Invalid 3), so no answer means no goodwill code.
+    def test_promo_without_oracle_answer_member_gets_code_guest_hands_off(self):
+        # For a member, Oracle Yes and No both lead to a new code (Promo Code
+        # 2.3 and 3.2), so a missing answer does not change the outcome. For a
+        # guest it does, so a missing answer is handed off (G4).
         none = {"oracle_customer_right": None}
         member = self.decide("promo_code_invalid", "bronze", coupon=none)
-        self.assertEqual(member.kind, "handoff")
+        self.assertEqual((member.kind, member.rule_id), ("options", "promo_member_goodwill"))
         guest = self.decide("promo_code_invalid", "guest", coupon=none)
         self.assertEqual(guest.kind, "handoff")
-        no = self.decide("promo_code_invalid", "bronze", coupon={"oracle_customer_right": False})
-        self.assertEqual((no.kind, no.rule_id), ("options", "promo_member_goodwill"))
+        yes = self.decide("promo_code_invalid", "bronze", coupon={"oracle_customer_right": True})
+        self.assertEqual((yes.kind, yes.rule_id), ("options", "promo_platform_error"))
 
     def test_promo_guest_outcomes_follow_oracle(self):
         right = self.decide("promo_code_out_of_date", "guest", coupon={"oracle_customer_right": True})

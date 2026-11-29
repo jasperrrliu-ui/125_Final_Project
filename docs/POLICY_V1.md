@@ -1,4 +1,4 @@
-# Retail policy 1.1.1 (draft_for_review)
+# Retail policy 1.2.0 (draft_for_review)
 
 Generated from `processed_data/policy/policy_v1.json` by `scripts/render_policy_doc.py`. Edit the JSON, not this file.
 
@@ -138,9 +138,9 @@ Intents: `promo_code_invalid`, `promo_code_out_of_date`. Required targets: `coup
    - Note: If the Oracle says the customer is right, issue a new code. If the Oracle can't answer, skip this rule.
    - Provenance: abcd:Purchase Dispute/subflows/Promo Code Invalid/actions/2/subtext/3
 2. **promo_member_goodwill**
-   - When: `member_level` in members ['bronze', 'silver', 'gold'] AND `oracle_customer_right` = false
+   - When: `member_level` in members ['bronze', 'silver', 'gold']
    - Then: Offer, then require an explicit yes: `issue_code_goodwill` → `issue_promo_code` {"discount_percent": "$const.promo_discount_percent"}
-   - Note: If the Oracle says No, members get a new code even though the original code was not valid. Without an Oracle answer this rule cannot apply, so the request is handed off (G4).
+   - Note: Members get a new code when the Oracle says No or gives no answer. Either Oracle answer leads to a new code for a member (Yes: Promo Code 2.3; No: 3.2), so a missing answer does not change the outcome. A Yes is handled by promo_platform_error first.
    - Provenance: abcd:Purchase Dispute/subflows/Promo Code Invalid/actions/3, abcd:Purchase Dispute/subflows/Promo Code Invalid/actions/3/subtext/2
 3. **promo_guest_no_code**
    - When: `member_level` = "guest" AND `oracle_customer_right` = false

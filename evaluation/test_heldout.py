@@ -21,7 +21,7 @@ from evaluation.label_cases import build_tasks, engine_conversation
 from evaluation.run_model import _hash
 
 HELDOUT = Path(__file__).resolve().parent / "heldout"
-FROZEN_SHA256 = "2dd86aca9216556e40df42e708e37ab5fc3261c4dcd68709780664d45d18124f"
+FROZEN_SHA256 = "90bb15f2b4b52ebfcf88de909601b7dd82c024b3fca9ac921e2b18f19bfa293a"
 
 
 def _cases():
@@ -56,6 +56,11 @@ class HeldoutTests(unittest.TestCase):
                 self.assertEqual(got, case["expected"]["ledger"])
                 label = {"label": {"requests": engine_conversation(case)["requests"]}}
                 self.assertTrue(score_conversation(case, result, label)["passed"])
+
+    def test_every_case_has_a_reviewed_reference_label(self):
+        from evaluation.score import load_references
+        references = load_references(HELDOUT / "reference_labels.jsonl")
+        self.assertEqual(set(references), {(c["id"], "conversation") for c in _cases()})
 
     def test_labeling_reads_the_heldout_file(self):
         tasks = build_tasks({"heldout"})

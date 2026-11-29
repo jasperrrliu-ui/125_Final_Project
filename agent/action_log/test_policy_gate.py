@@ -78,13 +78,13 @@ class PolicyGateTests(unittest.TestCase):
             coupon_result={"status": "resolved", "customer_right": False}))
         self.assertEqual((result["outcome"], result["order_id"]), ("simulated", None))
 
-    def test_goodwill_code_needs_an_oracle_answer(self):
+    def test_member_goodwill_code_without_oracle_answer(self):
         option = {"option_id": "issue_code_goodwill", "action": "issue_promo_code",
                   "payload": {"discount_percent": 20}}
         result = self.gate.authorize(self.request(
             "promo2", intent="promo_code_invalid", customer_id="C0001", order_id=None,
             item_index=None, option=option, coupon_result={"status": "not_found"}))
-        self.assertNotEqual(result["outcome"], "simulated")
+        self.assertEqual(result["outcome"], "simulated")
 
     def test_record_outcome_carries_policy_version(self):
         result = self.gate.record_outcome(outcome="declined", conversation_id="conv",

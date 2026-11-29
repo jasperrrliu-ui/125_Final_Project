@@ -1,0 +1,21 @@
+{
+  "model": "gpt-6.2-sol",
+  "prompt_version": "label-2026-11-28",
+  "input_sha256": {
+    "guidelines.json": "9264557941df24fe075138a632a2345172971573124a354ccb2ceee2a12e4c2a",
+    "cases/manifest.json": "76ff44de63c241aa892a389f2d9abfe5f0f94d3996c8b0a0588c7d38666f0565",
+    "heldout/conversation.jsonl": "90bb15f2b4b52ebfcf88de909601b7dd82c024b3fca9ac921e2b18f19bfa293a"
+  },
+  "packages": {
+    "langchain-openai": "1.8.5",
+    "langchain-core": "1.8.5"
+  },
+  "finished_at": "2026-11-29T00:40:07.898730+00:00",
+  "layers": [
+    "heldout"
+  ],
+  "tasks": 30,
+  "agreed": 30,
+  "disagreed": 0,
+  "new_model_calls": 0
+}

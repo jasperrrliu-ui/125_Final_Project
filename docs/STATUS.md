@@ -169,3 +169,22 @@ then review.
 * Next: label with `label_cases --layers heldout`, review, apply; run once
   when development is finished.
 
+## 2026-11-28: held-out labels and policy 1.2.0
+
+* `label_cases --layers heldout` with `gpt-6.2-sol`: 29 of 30 agreed. The
+  one disagreement (`heldout-27`) showed that for a member, Oracle Yes and
+  No both lead to the same 20% code (Promo Code 2.3 and 3.2), so a missing
+  Oracle answer should not force a handoff. The audit fix in 1.1.0 was too
+  strict on this point.
+* **Policy 1.2.0**: `promo_member_goodwill` applies to members whenever the
+  Oracle does not say Yes, including no answer; its wording no longer claims
+  the original code was invalid. Guests with no Oracle answer are still
+  handed off. Engine and gate tests updated; development cases rebuilt
+  (`cp1-opening-21` back to options).
+* Held-out set re-frozen once, before any held-out run: only `heldout-27`
+  changed (expected outcome now a new code). Labels re-derived from the
+  cache with no model calls: 30 of 30 agree.
+* Team spot-checked the 30 held-out labels; reference labels written to
+  `evaluation/heldout/reference_labels.jsonl` (30, all agreed). The held-out
+  set is ready for its single final run.
+

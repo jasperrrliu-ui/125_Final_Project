@@ -23,11 +23,11 @@ held-out transcripts while still changing the agent.
 | Cancel | 4 | which item (asked), shipped member refund, shipped guest decline, refusal |
 | Upgrade | 5 | Gold free, paid refused, paid accepted, already shipped, missing shipping status (handoff) |
 | Downgrade | 4 | unshipped, shipped member credit, shipped guest decline, withdrawal |
-| Promo code | 5 | Oracle yes, member goodwill after Oracle no, guest decline, refusal, Oracle with no answer (handoff) |
+| Promo code | 5 | Oracle yes, member goodwill after Oracle no, guest decline, refusal, member with no Oracle answer (new code) |
 | Two requests | 3 | return + downgrade, cancel + return, return + upgrade (one completed, one declined) |
 
-Final outcomes across the 33 requests: 17 completed, 8 declined by policy,
-6 declined or withdrawn by the customer, 2 handed off.
+Final outcomes across the 33 requests: 18 completed, 8 declined by policy,
+6 declined or withdrawn by the customer, 1 handed off.
 
 Every case was checked before freezing: the real conversation runner, with the
 deterministic customer simulator and an interpreter that reads every message
@@ -42,6 +42,10 @@ test fails and `run_conversations --heldout` refuses to run. Do not rebuild
 with `python -m evaluation.build_heldout`; it exists to show how the set was
 made. Changing the frozen hash is a deliberate re-freeze and has to be stated
 in the pull request.
+
+Re-freezes so far: once, before any held-out run, when policy 1.2.0 changed
+the expected outcome of `heldout-27` (a member whose code gets no Oracle
+answer now receives a new code instead of a handoff). Only that case changed.
 
 ## Steps
 
