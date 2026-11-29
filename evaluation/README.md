@@ -77,7 +77,8 @@ conversation; the simulated customer may take a different one.
 
 ## Policy audit and reference labels
 
-Two scripts call a model, so they run on a machine with OpenAI access. Use
+Two scripts call a model, so they run on a machine with OpenAI access (put
+`OPENAI_API_KEY` in a local `.env`; see `.env.example`). Use
 a model **different from the agent's** (`gpt-5.4-mini`); the scripts refuse
 the agent's model. Every request and answer is saved in `cache.jsonl`, so a
 rerun gives the same outputs without calling the model again, and the
@@ -85,8 +86,8 @@ committed outputs can be checked against their prompts.
 
 1. **Audit the policy.**
 
-   ```powershell
-   .\run_policy_audit.ps1 -Model <model>
+   ```bash
+   python -m evaluation.audit_policy --model <model>
    ```
 
    27 checks: each family rule against the source text it cites and its
@@ -101,9 +102,9 @@ committed outputs can be checked against their prompts.
 
 2. **Label the cases from the guidelines alone.**
 
-   ```powershell
-   .\run_label_cases.ps1 -Model <model>                  # CP2 and conversations
-   .\run_label_cases.ps1 -Model <model> -Layers cp1      # optional second reading of CP1
+   ```bash
+   python -m evaluation.label_cases --model <model>                 # CP2 and conversations
+   python -m evaluation.label_cases --model <model> --layers cp1    # optional second reading of CP1
    ```
 
    The model sees the source subflow, the case's true facts, and the
@@ -123,8 +124,8 @@ committed outputs can be checked against their prompts.
 
 4. **Write the reference labels.**
 
-   ```powershell
-   .\.venv\Scripts\python -m evaluation.label_cases --apply-review evaluation\labels\<model>\review.csv
+   ```bash
+   python -m evaluation.label_cases --apply-review evaluation/labels/<model>/review.csv
    ```
 
    This writes `labels/reference_labels.jsonl` (each label with who decided
@@ -139,18 +140,19 @@ shows what changed.
 
 ## Commands
 
-```powershell
+```bash
 python -m evaluation.build_cases        # rebuild the case files (deterministic)
-python -m unittest -q evaluation.test_cases evaluation.test_labeling evaluation.test_scoring evaluation.test_conversation evaluation.test_heldout
+python -m unittest discover -s evaluation -t . -q
 ```
 
 ### Run and score the current model
 
-Install the optional `llm` dependency, set `OPENAI_API_KEY`, and run from the
+Install the optional `llm` dependency, set `OPENAI_API_KEY` (or put it in
+`.env`), and run from the
 repository root. The default model is `gpt-5.4-mini`; `--model` selects another
 interpreter model.
 
-```powershell
+```bash
 python -m evaluation.run_model --model gpt-5.4-mini --case-id cp1-opening-01
 python -m evaluation.run_model --model gpt-5.4-mini --layers cp1,cp2
 ```
@@ -183,7 +185,7 @@ both are scored as incomplete. The `reference_script` supplies the opening
 customer message and, for older two-request cases, an item named in that
 opening. Its scripted extractions and later turns are not replayed.
 
-```powershell
+```bash
 python -m evaluation.run_conversations --model gpt-5.4-mini --case-id conversation-01
 python -m evaluation.run_conversations --model gpt-5.4-mini
 ```

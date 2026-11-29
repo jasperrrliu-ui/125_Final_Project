@@ -201,3 +201,8 @@ then review.
   real graph, policy engine and gate, a "Show why" trace panel, and an
   evaluation page with the A/B table. Live chats, the simulated ledger and
   checkpoints are kept under git-ignored `outputs/web/`.
+* **Repo tidy**: README rewritten around results, the demo, and how to
+  reproduce; `results.md` gains a summary table and sections. All command-line
+  tools read `OPENAI_API_KEY` from a git-ignored `.env` (`agent/env.py`), so
+  the three PowerShell key-prompt wrappers (`run_*.ps1`) were removed; docs
+  use plain `python -m` commands.

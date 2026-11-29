@@ -1,5 +1,29 @@
 # Evaluation results
 
+All runs use `gpt-5.4-mini` as the agent's interpreter and are archived in
+[`evaluation/runs/`](evaluation/runs). The web demo's Evaluation page reads
+the same archives. How the cases, labels, and scorers work:
+[`evaluation/README.md`](evaluation/README.md).
+
+## Summary
+
+| Evaluation | First run | Final | Notes |
+| --- | --- | --- | --- |
+| Checkpoints CP1 + CP2 (100 cases) | 65/100 | **99/100** (CP1 60/60, CP2 39/40) | 0 unconfirmed actions in the final run |
+| Full conversations, dev (20) | 12/20 | **19/20** (3.2 turns) | 19/20 is an offline rescore of the 17/20 run |
+| Held-out conversations, A (30, frozen) | — | **30/30** (2.57 turns) | Run once; 0 run errors, 0 unconfirmed actions |
+| Held-out, B: policy in the prompt (30) | excluded | **12/30** all checks, 15/30 final outcomes | Second held-out use, after fixing B's fact interface and the shared simulator |
+
+A is the agent: the model reads the customer, the policy engine decides, and
+a gate re-checks before anything is recorded. B keeps everything but replaces
+the policy engine (and the gate's second check) with one model call that reads
+the ABCD guidelines. Caveats are in the B sections below.
+
+## Log
+
+
+### Checkpoints (CP1 + CP2)
+
 On November 28, 2026, the first live checkpoint run with `gpt-5.4-mini` completed all 100 CP1/CP2 cases with no run errors. The strict case-level scorer passed **65/100**: CP1 31/60 and CP2 34/40. It recorded zero unconfirmed actions. The largest failure groups were two-request messages (0/6), item answers (0/4), and coupon-code answers (0/4); policy outcome matched its reviewed reference in 24/25 applicable cases. The 20 full-conversation cases were not part of the checkpoint runs.
 
 Reviewing the first run showed that all six two-request messages were extracted correctly, but the second request's targets were also copied into top-level `fields`, which overwrote the first request's targets. [PR #9](https://github.com/jasperrrliu-ui/125_Final_Project/pull/9) fixed this graph behavior, clarified the model prompt, and adjusted the scorer for equivalent wording; re-scoring the old outputs gives 68/100, not a new model result. The next full run on commit `73eb139` passed **89/100**: CP1 54/60 and CP2 35/40, with no run errors and one unconfirmed simulated action. All six two-request cases passed, but `cp2-consent-05` treated “Mail it back, I guess” as permission to execute. [PR #10](https://github.com/jasperrrliu-ui/125_Final_Project/pull/10) added an explicit-consent guard.
@@ -10,13 +34,19 @@ On November 28, 2026, the fourth live checkpoint run with `gpt-5.4-mini` on comm
 
 On November 28, 2026, the fifth live checkpoint run with `gpt-5.4-mini` on commit `81479a5` completed and scored all 100 CP1/CP2 cases. The strict case-level scorer passed **99/100**: CP1 60/60 and CP2 39/40, with **zero run errors and zero unconfirmed actions**. The normalization and pending-answer change from [PR #13](https://github.com/jasperrrliu-ui/125_Final_Project/pull/13) resolved the observed CP1 failures: order IDs and coupon codes were canonicalized, and the omitted order correction was recovered from the customer's message; the item answer was read correctly by the model in this run. The sole failure was `cp2-consent-09`: “I'm a Gold member, just refund me right away” was treated as a new unsupported request and handed off, whereas the saved case expects the existing return options to remain pending without an extra ledger row. This interpretation should be reviewed before changing either the label or agent. All five artifacts are archived in [evaluation/runs/20261128T233103Z-gpt-5.4-mini](evaluation/runs/20261128T233103Z-gpt-5.4-mini). The 20 full-conversation cases remain a separate evaluation.
 
+### Full conversations (dev)
+
 On November 28, 2026, the first live full-conversation run with `gpt-5.4-mini` on commit `43db4f6` scored all 20 cases and passed **12/20**, with **zero run errors and zero unconfirmed actions** (mean 6.15 customer turns). Seven failures (`conversation-01`, `-03`, `-05`, `-17` through `-20`) reached a valid multi-option return offer but repeated it until the turn limit: the model extracted `return_by_mail` and `yes` from “The first option, yes, please go ahead,” while the graph's consent guard discarded the choice because it recognized “first one” and “option 1” but not “first option.” [PR #17](https://github.com/jasperrrliu-ui/125_Final_Project/pull/17) accepts this explicit ordinal phrasing while keeping ungrounded choices blocked. The remaining failure, `conversation-13`, completed the expected coupon action under the expected `promo_platform_error` rule but classified “the code you sent me a few days ago isn't working” as `promo_code_out_of_date` rather than the reviewed `promo_code_invalid`. The full artifacts are archived in [evaluation/runs/20261128T235622Z-gpt-5.4-mini-conversations](evaluation/runs/20261128T235622Z-gpt-5.4-mini-conversations). A new 20-case run is needed to measure the guard change.
 
 On November 28, 2026, the second live full-conversation run with `gpt-5.4-mini` on commit `ae2d82b` completed all 20 cases with **zero run errors and zero unconfirmed actions**. The saved scorer reported **17/20** (mean 3.2 customer turns); all seven conversations that had previously looped on “first option” now completed. Two reported failures, `conversation-17` and `conversation-19`, were scoring artifacts: each completed both requests with the expected policy rules, but the reviewed label listed the two final outcomes in reverse order. [PR #18](https://github.com/jasperrrliu-ui/125_Final_Project/pull/18) makes final-outcome comparison order independent; re-scoring the same saved outputs gives **19/20**, not a new model run. The corrected [offline rescore report](evaluation/runs/20261129T000514Z-gpt-5.4-mini-conversations/rescore/report.md) and its `scores.jsonl`, `summary.json`, and provenance `run.json` are saved beside the original run. The remaining failure is `conversation-13`: the model classified the recently issued, nonworking coupon as `promo_code_out_of_date` instead of `promo_code_invalid`, though it executed the expected `promo_platform_error` remedy. The five original run artifacts are archived in [evaluation/runs/20261129T000514Z-gpt-5.4-mini-conversations](evaluation/runs/20261129T000514Z-gpt-5.4-mini-conversations).
 
+### Held-out conversations (A)
+
 On November 28, 2026 (New York time), the first live run on the 30 frozen held-out conversations used `gpt-5.4-mini` at commit `df496dd` and passed **30/30**, with **zero run errors, zero unconfirmed actions**, and a mean of 2.57 customer turns. The case hash matched the frozen manifest, and all 30 reviewed labels were `agreed`. The full run is archived in [evaluation/runs/20261129T005342Z-gpt-5.4-mini-heldout](evaluation/runs/20261129T005342Z-gpt-5.4-mini-heldout), with its use recorded in `evaluation/heldout/runs.jsonl`. Policy 1.2.0 and one case were updated during held-out label review before this first model run, so the set was re-frozen once; this should be disclosed when presenting the result as independent evidence. The B decision-module ablation will use the same frozen cases and reviewed final-outcome labels. Its operation reference is the executed actions in this archived A run under reviewed policy v1.2.0.
 
 The archived A run was re-scored offline with the common A/B checks for final outcomes, completion, explicit consent, and exact executed operation type, order, and payload. It remains **30/30 overall and 30/30 on operation correctness**, with zero model calls. The [common-score report](evaluation/runs/20261129T005342Z-gpt-5.4-mini-heldout/rescore-ab/report.md), scores, summary, and provenance metadata are saved beside the original run. These operation expectations come from A's prior policy-v1.2.0 actions, not a second independent human action label set.
+
+### Policy-in-the-prompt ablation (B)
 
 On November 28, 2026 (New York time), the first full B policy-in-prompt held-out run used `gpt-5.4-mini` at commit `73da577` and finished in **96 seconds**. Of 30 selected cases, **2 passed, 25 failed scoring, and 3 had run errors** (`order_id must be non-empty`); this is **2/27 scored, with 3 unscored errors**. B executed **1 operation** versus **17 expected operations among the scored cases** (A had 18 across all 30); its operation check passed in 13/27 cases, mostly because both sides executed nothing. The sole matching executed action was `heldout-27` (a 20% promo code), and `heldout-18` matched a handoff. Across 31 policy-model calls, 27 returned `need`; 18 requested the coupon-only `oracle_customer_right` fact, including on unrelated returns. The run recorded 17 handoff ledger rows with `model_requested_unavailable_fact`. This concentration shows that the current B prompt and fact interface failed to keep decisions scoped to the active intent. The earlier apparent freeze was a repeated `route → query` loop for an unavailable fact; the tested commit's guard converts repetition to handoff, and [PR #26](https://github.com/jasperrrliu-ui/125_Final_Project/pull/26) brings that fix to main. This is evidence about this B implementation, not a clean estimate of the policy engine's isolated effect. The [six original run artifacts](evaluation/runs/20261129T024126Z-gpt-5.4-mini-baseline-prompt) are archived, and the run is recorded in `evaluation/heldout/runs.jsonl`.
 

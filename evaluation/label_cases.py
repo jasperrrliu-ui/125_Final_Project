@@ -39,6 +39,7 @@ from agent.retail_graph.llm_interpreter import TurnExtraction
 from evaluation.harness import ExpectedInterpreter, run_case
 from evaluation.llm import CachedLLM, check_model, model_dir, run_metadata
 from evaluation.sources import CASES, GUIDELINES, ROOT, intent_source_text, sha256
+from agent.env import load_dotenv
 
 PROMPT_VERSION = "label-2026-11-28"
 OUT_ROOT = ROOT / "evaluation" / "labels"
@@ -525,6 +526,7 @@ def apply_review(review_csv: Path, out_path: Path | None = None) -> list[dict]:
 
 
 def main() -> None:
+    load_dotenv()  # OPENAI_API_KEY etc. from a local .env, if present
     parser = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     parser.add_argument("--model")
     parser.add_argument("--layers", default="cp2,conversation",

@@ -22,14 +22,14 @@ it again before the ledger records anything. See
 
 From the repository root:
 
-```powershell
+```bash
 python -m agent.retail_graph.smoke_agent --scripted
 python -m unittest -q agent.policy.test_engine agent.oracle_demo.test_core agent.retail_tools.test_read_tools agent.retail_tools.test_check_coupon agent.action_log.test_action_ledger agent.action_log.test_policy_gate agent.retail_graph.test_graph
 ```
 
 The Oracle demo can be started separately for interactive chat:
 
-```powershell
+```bash
 python -m agent.oracle_demo.init_demo
 python -m agent.oracle_demo.stdlib_api
 ```

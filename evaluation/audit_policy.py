@@ -33,6 +33,7 @@ from evaluation.llm import CachedLLM, check_model, model_dir, run_metadata
 from evaluation.sources import (GUIDELINES, INTENT_SUBFLOW, POLICY, ROOT, RELATED_SUBFLOWS,
                                 load_guidelines, provenance_subflows, resolve_provenance,
                                 sha256, subflow_text)
+from agent.env import load_dotenv
 
 PROMPT_VERSION = "audit-2026-11-28"
 OUT_ROOT = ROOT / "evaluation" / "policy_audit"
@@ -210,6 +211,7 @@ def run(model: str, transport=None, out_root: Path = OUT_ROOT) -> list[dict]:
 
 
 def main() -> None:
+    load_dotenv()  # OPENAI_API_KEY etc. from a local .env, if present
     parser = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     parser.add_argument("--model", required=True)
     args = parser.parse_args()

@@ -39,6 +39,6 @@ an order).
 
 Run from the repository root:
 
-```powershell
+```bash
 python -m unittest -v agent.action_log.test_action_ledger agent.action_log.test_policy_gate
 ```

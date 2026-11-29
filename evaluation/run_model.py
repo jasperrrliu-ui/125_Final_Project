@@ -18,6 +18,7 @@ import subprocess
 from typing import Any, Callable
 
 from evaluation.score import CASES, REFERENCE, ROOT, load_cases, load_references, score_case, summarize
+from agent.env import load_dotenv
 
 
 def _hash(path: Path) -> str:
@@ -78,6 +79,7 @@ def run_batch(cases: list[dict], references: dict, interpreter: Any,
 
 
 def main() -> int:
+    load_dotenv()  # OPENAI_API_KEY etc. from a local .env, if present
     parser = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     parser.add_argument("--model", default=os.getenv("RETAIL_AGENT_MODEL", "gpt-5.4-mini"))
     parser.add_argument("--layers", default="cp1,cp2", help="cp1, cp2, or cp1,cp2")

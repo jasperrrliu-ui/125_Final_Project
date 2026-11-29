@@ -13,12 +13,14 @@ from agent.action_log.action_ledger import ActionLedger
 from agent.action_log.policy_gate import PolicyGate
 from agent.retail_graph.graph import build_graph
 from agent.retail_graph.llm_interpreter import OpenAIInterpreter
+from agent.env import load_dotenv
 
 
 ROOT = Path(__file__).resolve().parents[2]
 
 
 def main() -> None:
+    load_dotenv()  # OPENAI_API_KEY etc. from a local .env, if present
     parser = argparse.ArgumentParser(description="ABCD retail agent local chat")
     parser.add_argument("--thread-id", default=None,
                         help="Reuse this ID to continue a previous conversation")

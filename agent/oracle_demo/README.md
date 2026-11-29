@@ -21,7 +21,7 @@ The HMAC key covers merchant ID, customer ID, normalized coupon code and basket 
 
 From the repository root:
 
-```powershell
+```bash
 python -m agent.oracle_demo.init_demo
 python -m unittest -v agent.oracle_demo.test_core agent.retail_tools.test_check_coupon
 ```
@@ -30,7 +30,7 @@ The tests need only Python's standard library. They also run a local HTTP server
 
 HTTP server (`GET /health` and `POST /oracle/check`, standard library only):
 
-```powershell
+```bash
 $env:ORACLE_CACHE_SECRET='local-demo-key-change-me'
 python -m agent.oracle_demo.stdlib_api
 ```
