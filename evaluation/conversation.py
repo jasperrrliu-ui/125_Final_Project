@@ -78,6 +78,11 @@ def score_conversation(case: dict, result: dict, label: dict) -> dict:
     expected_finals = label["label"]["requests"]
     actual_finals = [{"intent": r.get("intent"), "final": FINAL.get(r.get("outcome"),
                      r.get("outcome"))} for r in actual_rows]
+    # Conversation labels describe final outcomes per request, not the order
+    # in which independent requests happened to be listed on the review sheet.
+    actual_finals.sort(key=lambda r: (r["intent"], r["final"]))
+    expected_finals = sorted(expected_finals,
+                             key=lambda r: (r["intent"], r["final"]))
     expected_policy = [{k: r.get(k) for k in ("intent", "policy_rule_id")}
                        for r in wanted_rows]
     actual_policy = [{k: r.get(k) for k in ("intent", "policy_rule_id")}
