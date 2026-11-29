@@ -91,7 +91,7 @@
       <section class="panel" aria-label="A versus B">
         <div class="panel-head"><h2>Held-out: policy engine (A) vs policy in the prompt (B)</h2></div>
         <div class="table-wrap"><table id="ab-table" class="table"></table></div>
-        <p class="caveat">B swaps the policy engine for one model call that reads the ABCD guidelines; everything else is shared. Most of B's failures come from its fact interface: it asked for facts that do not apply to the request (18 of 31 calls asked for the coupon-only check), so most cases were handed off. Read this as evidence about this B implementation, not a clean estimate of the engine's effect.</p>
+        <p class="caveat">B swaps the policy engine for one model call that reads the ABCD guidelines; the interpreter, graph, lookups, customer simulator, and consent path are shared, and B's ledger skips A's second policy check. This is B's second held-out run, after its system-fact interface and the shared customer simulator were fixed (A's archived answers are unchanged by those fixes); the first B run is archived but excluded. The exact-operation check uses A's actions as the reference, so a different but valid choice by B counts as a mismatch.</p>
       </section>
       <section class="panel" aria-label="Held-out cases">
         <div class="panel-head">

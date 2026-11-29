@@ -43,7 +43,10 @@ HELDOUT_CASES = ROOT / "evaluation" / "heldout" / "conversation.jsonl"
 DEV_CASES = ROOT / "evaluation" / "cases" / "conversation.jsonl"
 
 A_HELDOUT = RUNS / "20261129T005342Z-gpt-5.4-mini-heldout"
-B_HELDOUT = RUNS / "20261129T024126Z-gpt-5.4-mini-baseline-prompt"
+# B's second held-out run, after its fact interface and the shared customer
+# simulator were repaired. The first B run (20261129T024126Z) is archived but
+# excluded from the comparison; see results.md.
+B_HELDOUT = RUNS / "20261129T040435Z-gpt-5.4-mini-baseline-prompt"
 CHECKPOINTS = RUNS / "20261128T233103Z-gpt-5.4-mini"
 CHECKPOINTS_FIRST = RUNS / "20261128T223336Z-gpt-5.4-mini"
 CONVERSATIONS = RUNS / "20261129T000514Z-gpt-5.4-mini-conversations"
@@ -150,7 +153,11 @@ def evaluation() -> dict:
     a_scores = {s["case_id"]: s for s in read_jsonl(A_HELDOUT / "rescore-ab" / "scores.jsonl")}
     b_scores = {s["case_id"]: s for s in read_jsonl(B_HELDOUT / "scores.jsonl")}
     b_errors = {e["case_id"]: e["error"]
-                for e in b_summary.get("diagnostics", {}).get("run_errors", [])}
+                for e in b_summary.get("run_errors")
+                or b_summary.get("diagnostics", {}).get("run_errors", [])}
+
+    def final_ok(scores: dict) -> int:
+        return sum(s["checks"]["final_outcomes"]["passed"] for s in scores.values())
 
     def finals(score: dict | None) -> str:
         if not score:
@@ -178,7 +185,9 @@ def evaluation() -> dict:
                         "first": read_json(CHECKPOINTS_FIRST / "summary.json")["overall"]},
         "conversations": {**conversations,
                           "first": read_json(CONVERSATIONS_FIRST / "summary.json")["overall"]},
-        "heldout": {"a": a, "b": {**b, "run_errors": len(b_errors),
+        "heldout": {"a": {**a, "final_outcomes_correct": final_ok(a_scores)},
+                    "b": {**b, "run_errors": len(b_errors),
+                          "final_outcomes_correct": final_ok(b_scores),
                                   "selected": b_summary.get("diagnostics", {})
                                   .get("selected_cases", 30)}},
         "cases": rows}

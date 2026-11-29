@@ -188,3 +188,16 @@ then review.
   `evaluation/heldout/reference_labels.jsonl` (30, all agreed). The held-out
   set is ready for its single final run.
 
+## 2026-11-28: results and web demo
+
+* **A held-out run**: 30/30 on the frozen set (2.57 turns, 0 unconfirmed
+  actions), archived in `evaluation/runs/20261129T005342Z-gpt-5.4-mini-heldout`.
+* **B (policy in the prompt)**: the first held-out run exposed a fact-interface
+  defect (archived, excluded). After prefetching system facts and letting the
+  shared customer simulator answer any customer fact, B's second held-out run
+  passed 12/30 on all checks (15/30 on final outcomes), 0 unconfirmed actions.
+  A's archived answers are unchanged by the simulator fix. See `results.md`.
+* **Web demo** (`frontend/`): replay of `heldout-30`, live chat through the
+  real graph, policy engine and gate, a "Show why" trace panel, and an
+  evaluation page with the A/B table. Live chats, the simulated ledger and
+  checkpoints are kept under git-ignored `outputs/web/`.

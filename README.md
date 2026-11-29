@@ -110,6 +110,7 @@ The core backend runs end to end on synthetic data. It verifies identity
 (email, or name + zip), collects the order, item, or coupon, looks up records,
 asks only for the facts the policy still needs, and then declines with a
 reason, hands off, or offers options. Nothing is recorded until the customer
-picks an option and says yes; the policy gate then re-checks it. It has no
-customer-facing web UI, Langfuse tracing, ABCD gold set, real
-authentication, or real coupon issuer. See [project status](docs/STATUS.md).
+picks an option and says yes; the policy gate then re-checks it. The web
+demo is for local use: it has no real authentication, and it keeps its own
+structured traces instead of Langfuse. There is no ABCD gold set or real
+coupon issuer. See [project status](docs/STATUS.md).
