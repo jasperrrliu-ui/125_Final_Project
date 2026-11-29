@@ -274,6 +274,7 @@ def build_graph(
     customer_lookup: Callable[[dict[str, str]], dict] = verify_customer,
     order_lookup: Callable[..., dict] = lookup_order,
     coupon_lookup: Callable[..., dict] = check_coupon,
+    decision_provider: Any | None = None,
 ):
     """Compile a graph. The caller owns the checkpointer's lifecycle."""
     policy = policy_gate.policy
@@ -540,7 +541,10 @@ def build_graph(
             if "coupon_code" in targets and "coupon_result" in request:
                 records["coupon_check"] = coupon_record(request["coupon_result"])
             facts = resolve_facts(policy, records, request.get("customer_facts") or {})
-            decision = evaluate(policy, request["intent"], facts, context)
+            decision = (evaluate(policy, request["intent"], facts, context)
+                        if decision_provider is None else decision_provider.decide(
+                            intent=request["intent"], facts=facts, context=context,
+                            request=request, state=state))
 
             if decision.kind == "need":
                 system_needs = [n for n in decision.need if n.source == "system"]
@@ -709,4 +713,3 @@ def build_graph(
     builder.add_edge("authorize", "route")
     builder.add_edge("reply", END)
     return builder.compile(checkpointer=checkpointer)
-
