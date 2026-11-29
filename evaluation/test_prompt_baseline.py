@@ -74,6 +74,19 @@ class PolicyBaselineTests(unittest.TestCase):
         self.assertIn("Manage Upgrade", client.prompts[0])
         self.assertIn("Promo Code Out of Date", client.prompts[0])
 
+    def test_repeated_system_need_hands_off_instead_of_looping(self):
+        oracle = FactRequest("oracle_customer_right", "system", tool="check_coupon")
+        provider = PolicyDecisionProvider(
+            FakeClient({"kind": "need", "need": ["oracle_customer_right"]}), self.sources)
+        kwargs = dict(intent="return_size", facts={"oracle_customer_right": oracle},
+                      context={}, request={"id": "r1", "order_id": "1"}, state={})
+        self.assertEqual(provider.decide(**kwargs).kind, "need")
+        # Same records after the lookup ran: the graph would loop route -> query.
+        repeat = provider.decide(**kwargs)
+        self.assertEqual((repeat.kind, repeat.reason_code),
+                         ("handoff", "model_requested_unavailable_fact"))
+        self.assertEqual(len(provider.client.prompts), 1)
+
     def test_need_only_accepts_pending_fact_and_gate_never_checks_policy(self):
         needed = FactRequest("has_receipt", "customer", question="Do you have the receipt?")
         decision = PolicyDecisionProvider._parse({"kind": "need", "need": ["has_receipt"]},
