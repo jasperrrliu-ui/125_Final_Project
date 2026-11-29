@@ -1,0 +1,62 @@
+{
+  "selected_cases": 30,
+  "overall": {
+    "total": 30,
+    "passed": 30,
+    "not_scored": 0,
+    "operations_correct": 30,
+    "expected_executed_operations": 18,
+    "actual_executed_operations": 18,
+    "unconfirmed_actions": 0,
+    "mean_turns": 2.57
+  },
+  "by_intent": {
+    "manage_cancel": {
+      "passed": 4,
+      "total": 4
+    },
+    "manage_cancel+return_size": {
+      "passed": 1,
+      "total": 1
+    },
+    "manage_downgrade": {
+      "passed": 4,
+      "total": 4
+    },
+    "manage_upgrade": {
+      "passed": 5,
+      "total": 5
+    },
+    "promo_code_invalid": {
+      "passed": 3,
+      "total": 3
+    },
+    "promo_code_out_of_date": {
+      "passed": 2,
+      "total": 2
+    },
+    "return_color": {
+      "passed": 3,
+      "total": 3
+    },
+    "return_color+manage_downgrade": {
+      "passed": 1,
+      "total": 1
+    },
+    "return_size": {
+      "passed": 3,
+      "total": 3
+    },
+    "return_size+manage_upgrade": {
+      "passed": 1,
+      "total": 1
+    },
+    "return_stain": {
+      "passed": 3,
+      "total": 3
+    }
+  },
+  "failed_cases": [],
+  "run_errors": [],
+  "scope": "reviewed_final_outcomes_operations_and_consent"
+}

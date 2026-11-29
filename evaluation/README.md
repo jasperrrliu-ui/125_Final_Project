@@ -221,11 +221,11 @@ changed.
 
 `evaluation/heldout/` holds 30 full-conversation cases that share no order,
 customer, or opening phrasing with the development cases. They are frozen by
-hash, labeled with `label_cases --layers heldout`, and run only with
-`run_conversations --heldout`, which logs every run. See
+hash, labeled with `label_cases --layers heldout`, and used by `run_conversations --heldout` for A and
+`run_prompt_baseline --heldout` for B. Completed runs append to `runs.jsonl`. See
 [`heldout/README.md`](heldout/README.md).
 
-## Not done yet
+## Policy decision ablation
 
-* A scored live-model full-conversation run and review of its failures.
+The first A held-out run is archived at `evaluation/runs/20261129T005342Z-gpt-5.4-mini-heldout/` (30/30). Its common A/B score is saved in `rescore-ab/` beside that run; the rescore makes no model calls. B replaces the deterministic policy decision and the second policy gate check with a guideline-prompted model while retaining the policy file's fact structure. See [`BENCHMARK_ABLATION.md`](BENCHMARK_ABLATION.md) for commands, operation scoring, and provenance.
 

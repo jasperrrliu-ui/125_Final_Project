@@ -1,19 +1,14 @@
-"""Policy-in-prompt and retrieved-policy decision baselines.
+"""Policy-in-prompt decision ablation for the retail agent.
 
-Both variants read only ABCD source guidelines, never policy_v1 rules or the
-engine's decision. They share the graph's identity, records, conversation
-state, and explicit-consent handling. Their simulated ledger gate deliberately
-does not re-run policy: incorrect model decisions remain observable.
+The model reads ABCD guidelines, not policy_v1 rules or engine decisions.
+It shares the production graph's facts, state, and consent handling, while
+the simulated ledger deliberately omits the policy gate's second check.
 """
 
 from __future__ import annotations
 
-from collections import Counter
-from dataclasses import dataclass
 from hashlib import sha256
 import json
-import math
-import re
 from time import perf_counter
 from typing import Any, Protocol
 
@@ -24,67 +19,19 @@ from evaluation.sources import (INTENT_SUBFLOW, RELATED_SUBFLOWS, load_guideline
                                 subflow_text)
 
 
-_STOP = {"a", "an", "and", "are", "at", "be", "by", "can", "do", "for", "from",
-         "i", "in", "is", "it", "me", "my", "of", "on", "or", "the", "this",
-         "to", "was", "with", "you"}
-
-
-def _tokens(text: str) -> list[str]:
-    return [t for t in re.findall(r"[a-z0-9]+", text.casefold().replace("_", " "))
-            if len(t) > 1 and t not in _STOP]
-
-
-@dataclass(frozen=True)
-class SourceChunk:
-    key: str
-    title: str
-    text: str
-
-
-class PolicySourceIndex:
-    """A small lexical index over actual ABCD guideline subflows."""
+class PolicyPromptSources:
+    """The supported source subflows included in the full-policy prompt."""
 
     def __init__(self, guidelines: dict | None = None):
         guidelines = guidelines or load_guidelines()
-        self.chunks = [SourceChunk(f"{flow}/{subflow}", subflow,
-                       subflow_text(flow, subflow, guidelines))
-                       for flow, node in guidelines.items()
-                       for subflow in node.get("subflows", {})]
         supported = set(INTENT_SUBFLOW.values())
         for related in RELATED_SUBFLOWS.values():
             supported.update(related)
+        self.full_keys = [f"{flow}/{subflow}" for flow, node in guidelines.items()
+                          for subflow in node.get("subflows", {})
+                          if (flow, subflow) in supported]
         self.full_text = "\n\n".join(
-            chunk.text for chunk in self.chunks
-            if tuple(chunk.key.split("/", 1)) in supported)
-        self.full_keys = [chunk.key for chunk in self.chunks
-                          if tuple(chunk.key.split("/", 1)) in supported]
-        self._counts = [Counter(_tokens(c.text)) for c in self.chunks]
-        self._lengths = [sum(count.values()) for count in self._counts]
-        self._average_length = sum(self._lengths) / max(1, len(self._lengths))
-        self._document_frequency = Counter(
-            token for count in self._counts for token in count)
-
-    def retrieve(self, query: str, *, top_k: int = 3) -> list[SourceChunk]:
-        """BM25 over all subflows, with a modest title-match boost."""
-        query_tokens = set(_tokens(query))
-        total = len(self.chunks)
-        scores = []
-        for i, chunk in enumerate(self.chunks):
-            count = self._counts[i]
-            length = self._lengths[i]
-            score = 0.0
-            for term in query_tokens:
-                frequency = count.get(term, 0)
-                if not frequency:
-                    continue
-                df = self._document_frequency[term]
-                idf = math.log(1 + (total - df + 0.5) / (df + 0.5))
-                score += idf * (frequency * 2.2) / (
-                    frequency + 1.2 * (0.25 + 0.75 * length / self._average_length))
-            score += 2.0 * len(query_tokens & set(_tokens(chunk.title)))
-            scores.append((score, chunk.key, chunk))
-        scores.sort(key=lambda row: (-row[0], row[1]))
-        return [chunk for score, _, chunk in scores[:top_k] if score > 0]
+            subflow_text(*key.split("/", 1), guidelines) for key in self.full_keys)
 
 
 class DecisionClient(Protocol):
@@ -92,7 +39,7 @@ class DecisionClient(Protocol):
 
 
 class OpenAIPolicyClient:
-    """Lazy OpenAI adapter so source/retrieval tests need no LLM packages."""
+    """Lazy OpenAI adapter so source tests need no LLM packages."""
 
     def __init__(self, model: str):
         from langchain_openai import ChatOpenAI
@@ -156,14 +103,10 @@ def _fact_view(facts: dict[str, Any]) -> dict[str, Any]:
 
 
 class PolicyDecisionProvider:
-    def __init__(self, mode: str, client: DecisionClient,
-                 sources: PolicySourceIndex | None = None, *, top_k: int = 3):
-        if mode not in {"prompt", "retrieval"}:
-            raise ValueError("mode must be prompt or retrieval")
-        self.mode = mode
+    def __init__(self, client: DecisionClient,
+                 sources: PolicyPromptSources | None = None):
         self.client = client
-        self.sources = sources or PolicySourceIndex()
-        self.top_k = top_k
+        self.sources = sources or PolicyPromptSources()
         self.calls: list[dict[str, Any]] = []
         self._cache: dict[str, Decision] = {}
 
@@ -171,14 +114,8 @@ class PolicyDecisionProvider:
                request: dict, state: dict) -> Decision:
         opening = next((e.get("message", "") for e in state.get("extract_events") or []
                         if request.get("id") in (e.get("raised_request_ids") or [])), "")
-        if self.mode == "prompt":
-            source_text = self.sources.full_text
-            source_keys = self.sources.full_keys
-        else:
-            query = f"{intent.replace('_', ' ')} {opening}"
-            chunks = self.sources.retrieve(query, top_k=self.top_k)
-            source_text = "\n\n".join(c.text for c in chunks)
-            source_keys = [c.key for c in chunks]
+        source_text = self.sources.full_text
+        source_keys = self.sources.full_keys
         view = {"intent": intent, "opening_message": opening,
                 "request": {k: request.get(k) for k in
                 ("order_id", "item_name", "item_index", "coupon_code")},
@@ -238,11 +175,11 @@ class PolicyDecisionProvider:
 class BaselineSimulationGate:
     """Write the model's chosen option to the isolated ledger, without policy review."""
 
-    def __init__(self, ledger: ActionLedger, mode: str, policy: Policy | None = None):
+    def __init__(self, ledger: ActionLedger, policy: Policy | None = None):
         self.ledger = ledger
         # Shared schema supports identity and fact routing; evaluate() is never called.
         self.policy = policy or Policy.load()
-        self.version = f"baseline-{mode}"
+        self.version = "baseline-prompt"
 
     def authorize(self, req: Any) -> dict[str, Any]:
         action = req.option.get("action")
