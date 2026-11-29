@@ -57,6 +57,11 @@ class HeldoutTests(unittest.TestCase):
                 label = {"label": {"requests": engine_conversation(case)["requests"]}}
                 self.assertTrue(score_conversation(case, result, label)["passed"])
 
+    def test_every_case_has_a_reviewed_reference_label(self):
+        from evaluation.score import load_references
+        references = load_references(HELDOUT / "reference_labels.jsonl")
+        self.assertEqual(set(references), {(c["id"], "conversation") for c in _cases()})
+
     def test_labeling_reads_the_heldout_file(self):
         tasks = build_tasks({"heldout"})
         self.assertEqual(len(tasks), 30)

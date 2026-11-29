@@ -184,4 +184,7 @@ then review.
 * Held-out set re-frozen once, before any held-out run: only `heldout-27`
   changed (expected outcome now a new code). Labels re-derived from the
   cache with no model calls: 30 of 30 agree.
+* Team spot-checked the 30 held-out labels; reference labels written to
+  `evaluation/heldout/reference_labels.jsonl` (30, all agreed). The held-out
+  set is ready for its single final run.
 
