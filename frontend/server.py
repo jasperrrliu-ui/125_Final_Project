@@ -12,7 +12,9 @@ Run from the repository root:
     pip install -e ".[llm,web]"
     python3 -m frontend.server            # http://127.0.0.1:8000
 
-Live chat needs OPENAI_API_KEY; replay and evaluation work without it.
+Live chat needs OPENAI_API_KEY, read from the environment or from a local
+.env file at the repository root (git-ignored; see .env.example). Replay and
+evaluation work without it.
 Live chats are kept under outputs/web/ (git-ignored): the simulated action
 ledger, the graph checkpoints (so a chat can continue after a restart), and
 one JSONL log per chat with every turn's trace. Nothing touches real orders.
@@ -327,6 +329,27 @@ class LiveAgent:
 
 # ----------------------------------------------------------------------- app
 
+def load_dotenv(path: Path = ROOT / ".env") -> list[str]:
+    """Read KEY=value lines from a local, git-ignored .env file.
+
+    Variables already set in the environment win. Returns the names loaded,
+    never their values.
+    """
+    if not path.is_file():
+        return []
+    loaded = []
+    for line in path.read_text(encoding="utf-8").splitlines():
+        line = line.strip()
+        if not line or line.startswith("#") or "=" not in line:
+            continue
+        key, value = line.removeprefix("export ").split("=", 1)
+        key, value = key.strip(), value.strip().strip("'\"")
+        if key and value and key not in os.environ:
+            os.environ[key] = value
+            loaded.append(key)
+    return loaded
+
+
 class ChatIn(BaseModel):
     session_id: str = Field(min_length=1, max_length=80)
     message: str = Field(min_length=1, max_length=2000)
@@ -418,6 +441,9 @@ def main() -> None:
     parser.add_argument("--data-dir", type=Path, default=ROOT / "outputs" / "web",
                         help="Where live chats, checkpoints and the ledger are kept")
     args = parser.parse_args()
+    loaded = load_dotenv()
+    if loaded:
+        print(f"Loaded {', '.join(loaded)} from .env")
     import uvicorn
     uvicorn.run(create_app(args.model, data_dir=args.data_dir), host=args.host, port=args.port)
 

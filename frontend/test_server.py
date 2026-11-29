@@ -8,7 +8,9 @@ import unittest
 
 from fastapi.testclient import TestClient
 
-from frontend.server import create_app
+import os
+
+from frontend.server import create_app, load_dotenv
 
 
 class ScriptedInterpreter:
@@ -24,6 +26,24 @@ class ScriptedInterpreter:
 
     def extract(self, message, state):
         return self.TURNS[message]
+
+
+class DotenvTests(unittest.TestCase):
+    def test_reads_local_file_without_overriding_the_environment(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / ".env"
+            path.write_text("# comment\nexport RA_TEST_KEY='sk-test'\nRA_TEST_SET=file\n"
+                            "RA_TEST_EMPTY=\n", encoding="utf-8")
+            os.environ["RA_TEST_SET"] = "shell"
+            try:
+                self.assertEqual(load_dotenv(path), ["RA_TEST_KEY"])
+                self.assertEqual(os.environ["RA_TEST_KEY"], "sk-test")
+                self.assertEqual(os.environ["RA_TEST_SET"], "shell")
+                self.assertNotIn("RA_TEST_EMPTY", os.environ)
+            finally:
+                for key in ("RA_TEST_KEY", "RA_TEST_SET"):
+                    os.environ.pop(key, None)
+        self.assertEqual(load_dotenv(Path("/nonexistent/.env")), [])
 
 
 class WebDemoTests(unittest.TestCase):

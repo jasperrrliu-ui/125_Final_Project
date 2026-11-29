@@ -97,7 +97,10 @@ python3 -m frontend.server          # then open http://127.0.0.1:8000
 ```
 
 Replay and evaluation read the archived runs in `evaluation/runs/` and need
-no API key. Live chat calls the model and needs `OPENAI_API_KEY`. Live chats
+no API key. Live chat calls the model and needs `OPENAI_API_KEY`: export it,
+or copy `.env.example` to `.env` and put the key there. `.env` is git-ignored
+and the server reads it at startup; the key stays on the server and is never
+sent to the browser. Live chats
 are kept locally under git-ignored `outputs/web/` (change with `--data-dir`):
 the simulated action ledger, graph checkpoints, and one JSONL log per chat
 with every turn's trace. "Past chats" reopens a chat, which can continue even
