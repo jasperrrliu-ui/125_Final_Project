@@ -177,7 +177,7 @@ def main() -> int:
         except Exception as exc:
             errors.append({"case_id": case["id"],
                            "error": f"{type(exc).__name__}: {exc}"})
-            print(f"{case['id']}: ERROR", flush=True)
+            print(f"{case['id']}: ERROR {type(exc).__name__}: {exc}", flush=True)
             continue
         results.append(result)
         if references is not None:
