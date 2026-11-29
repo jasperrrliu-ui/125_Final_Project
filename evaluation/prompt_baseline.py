@@ -10,11 +10,12 @@ from __future__ import annotations
 from hashlib import sha256
 import json
 from time import perf_counter
-from typing import Any, Protocol
+from typing import Any, Callable, Protocol
 
 from agent.action_log.action_ledger import (ACTION_TYPES, ORDERLESS_ACTIONS,
                                              ActionLedger, ActionProposal, Authorization)
-from agent.policy.engine import Decision, Fact, FactRequest, Option, Policy
+from agent.policy.engine import Decision, Fact, FactRequest, Option, Policy, resolve_facts
+from agent.policy.records import coupon_record, customer_record, order_record
 from evaluation.sources import (INTENT_SUBFLOW, RELATED_SUBFLOWS, load_guidelines,
                                 subflow_text)
 
@@ -72,8 +73,9 @@ class OpenAIPolicyClient:
 
 _SYSTEM = (
     "You decide one retail customer's request from the source guidelines supplied "
-    "in the user prompt. Do not assume a missing fact or invent policy. Return 'need' "
-    "with fact names that are listed as pending if they can change the decision; "
+    "in the user prompt. System records have already been checked. Do not assume "
+    "a missing fact or invent policy. Return 'need' only with exact customer fact "
+    "names listed as askable if they can change the decision; "
     "return 'handoff' if the guidelines or records cannot settle it. "
     "Use 'options' only for actions the guidelines allow; write exact simulated "
     "action names and payloads. Never treat a prior model decision as policy."
@@ -91,28 +93,50 @@ Use cents for money. Only choose a known option_id and a short customer-facing s
 
 
 def _fact_view(facts: dict[str, Any]) -> dict[str, Any]:
+    """Show values and customer-answerable questions, never system requests."""
     view = {}
     for name, value in facts.items():
         if isinstance(value, Fact):
             view[name] = {"status": "known", "value": value.value, "source": value.source}
-        elif isinstance(value, FactRequest):
-            view[name] = {"status": "pending", "source": value.source,
+        elif isinstance(value, FactRequest) and value.source == "customer":
+            view[name] = {"status": "askable", "source": "customer",
                           "question": value.question}
-        else:
-            view[name] = {"status": "unavailable"}
     return view
 
 
 class PolicyDecisionProvider:
     def __init__(self, client: DecisionClient,
-                 sources: PolicyPromptSources | None = None):
+                 sources: PolicyPromptSources | None = None, *,
+                 order_lookup: Callable[[str, str], dict] | None = None,
+                 coupon_lookup: Callable[[str, str], dict] | None = None,
+                 policy: Policy | None = None):
         self.client = client
         self.sources = sources or PolicyPromptSources()
+        self.order_lookup = order_lookup
+        self.coupon_lookup = coupon_lookup
+        self.policy = policy or Policy.load()
         self.calls: list[dict[str, Any]] = []
         self._cache: dict[str, Decision] = {}
 
     def decide(self, *, intent: str, facts: dict[str, Any], context: dict[str, Any],
                request: dict, state: dict) -> Decision:
+        # This is based only on present identifiers, never on policy conditions.
+        # The graph may already have looked up the order for a required target.
+        customer_id = state.get("customer_id")
+        if request.get("order_id") and "order_result" not in request:
+            if not customer_id or self.order_lookup is None:
+                raise RuntimeError("order lookup needs a verified customer and tool")
+            request["order_result"] = self.order_lookup(customer_id, request["order_id"])
+        if request.get("coupon_code") and "coupon_result" not in request:
+            if not customer_id or self.coupon_lookup is None:
+                raise RuntimeError("coupon lookup needs a verified customer and tool")
+            request["coupon_result"] = self.coupon_lookup(customer_id, request["coupon_code"])
+        order_result = request.get("order_result") or {}
+        records = {"customer": customer_record(state.get("member_level")),
+                   "order": order_record(order_result.get("facts")
+                                          if order_result.get("status") == "found" else None),
+                   "coupon_check": coupon_record(request.get("coupon_result"))}
+        facts = resolve_facts(self.policy, records, request.get("customer_facts") or {})
         opening = next((e.get("message", "") for e in state.get("extract_events") or []
                         if request.get("id") in (e.get("raised_request_ids") or [])), "")
         source_text = self.sources.full_text
@@ -124,17 +148,13 @@ class PolicyDecisionProvider:
         cache_key = sha256(json.dumps(view, ensure_ascii=False, default=str,
                                       sort_keys=True).encode("utf-8")).hexdigest()
         if cache_key in self._cache:
-            cached = self._cache[cache_key]
-            if cached.kind == "need" and any(n.source == "system" for n in cached.need):
-                # The lookup the model asked for already ran and changed nothing
-                # (e.g. a coupon check on a return). Asking again would loop the
-                # graph route -> query -> route until LangGraph's recursion limit.
-                return Decision(kind="handoff", rule_id="baseline_model",
-                                reason_code="model_requested_unavailable_fact")
-            return cached
-        prompt = ("Evaluation date: 2020-04-01. Decide this request using only the "
-                  "source guidelines below. If a required fact is pending, return "
-                  "kind=need and its exact fact name. If you offer a return, include "
+            return self._cache[cache_key]
+        prompt = ("Evaluation date: 2020-04-01. All available system records have "
+                  "already been checked. Decide this request using only the source "
+                  "guidelines below. You may return kind=need only for a customer "
+                  "fact marked askable, using its exact fact name. Never ask for a "
+                  "system fact; hand off if a missing system fact prevents a decision. "
+                  "If you offer a return, include "
                   "each allowed return method as its own option.\n\n"
                   + _ACTION_SCHEMA + "\nRequest and observed records:\n"
                   + json.dumps(view, ensure_ascii=False, default=str, sort_keys=True)
@@ -158,8 +178,11 @@ class PolicyDecisionProvider:
         if kind == "need":
             names = raw.get("need") or []
             needed = tuple(facts.get(name) for name in names)
-            if names and all(isinstance(item, FactRequest) for item in needed):
+            if names and all(isinstance(item, FactRequest) and
+                             item.source == "customer" for item in needed):
                 return Decision(kind="need", need=needed)
+            return Decision(kind="handoff", rule_id=marker,
+                            reason_code="model_requested_unaskable_fact")
         elif kind == "options":
             options = raw.get("options") or []
             if options and all(isinstance(o, dict) and o.get("action") in ACTION_TYPES

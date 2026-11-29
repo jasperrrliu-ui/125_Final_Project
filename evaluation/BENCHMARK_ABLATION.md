@@ -8,6 +8,13 @@ Its simulated action ledger does not perform A's second policy gate check.
 This isolates the decision module and pre-action check together; it does not
 test removal of the entire policy file or graph.
 
+Before the decision call, B reads an order when an order ID is present and
+checks a coupon when a coupon code is present. This read schedule uses only
+the presence of identifiers, not policy-rule conditions. Its model sees known
+system/customer facts and still-askable customer facts; unavailable system
+facts are omitted. A request for any unaskable fact becomes a scored handoff
+with reason `model_requested_unaskable_fact`.
+
 ## Common A/B score
 
 The frozen 30 held-out cases have independently reviewed **final-outcome**
@@ -34,18 +41,23 @@ From the repository root with the optional `llm` dependency and
 `OPENAI_API_KEY` set:
 
 ```bash
-python3 -m evaluation.rescore_policy_ab
-python3 -m evaluation.run_prompt_baseline --case-id conversation-01
-python3 -m evaluation.run_prompt_baseline --heldout
+python3 -m unittest -q evaluation.test_prompt_baseline
+python3 -m evaluation.run_prompt_baseline
 ```
 
-The one-case command uses the development set and does not score operations;
-its customer simulator may stop when B asks for an unspecified fact. Run the
-frozen held-out set once for the comparison. The runner checks the frozen
-case hash and A operation reference before any model call. It writes
+The second command runs all 20 development conversations and does not score
+operations. Inspect the distribution of policy-model `need` requests and
+confirm zero run errors before deciding whether to use the held-out set again.
+The first B held-out run remains archived; its system-fact request interface
+had a defect, so treat its score as diagnostic rather than an effect estimate.
+If a second held-out run is approved, keep both runs and record the reason for
+the repeat in `results.md`.
+
+The runner checks the frozen case hash and A operation reference before any
+held-out model call. It writes
 `results.jsonl`, `scores.jsonl`, `action_review.jsonl`, `summary.json`,
 `run.json`, and `report.md` under an ignored
-`outputs/evaluation/*-baseline-prompt` directory. Every held-out invocation,
+`outputs/evaluation/*-baseline-prompt` directory. Each completed held-out invocation,
 including a partial selection or one with run errors, appends a provenance row
 to `evaluation/heldout/runs.jsonl`.
 
