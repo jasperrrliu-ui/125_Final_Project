@@ -1,0 +1,12 @@
+{
+  "model": "gpt-5.4-mini",
+  "started_at": "2026-11-28T23:56:22.201517+00:00",
+  "finished_at": "2026-11-28T23:58:20.737905+00:00",
+  "layer": "conversation",
+  "selected_cases": 20,
+  "commit": "43db4f6718a6f6d889ca6c34045fa5e428a5e136",
+  "input_sha256": {
+    "cases/conversation.jsonl": "5f7fd08156d2cd1d05b0f3d03c6689a3ea070a8da90ffe3c2a15843e47e9e178",
+    "labels/reference_labels.jsonl": "29067b6e9d793b6f1f127c1cc3903f00af35d748d27e0f0c836d068fa6c9124c"
+  }
+}

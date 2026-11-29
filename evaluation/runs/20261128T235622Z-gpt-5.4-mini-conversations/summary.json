@@ -1,0 +1,71 @@
+{
+  "selected_cases": 20,
+  "overall": {
+    "total": 20,
+    "passed": 12,
+    "not_scored": 0,
+    "unconfirmed_actions": 0,
+    "mean_turns": 6.15
+  },
+  "by_intent": {
+    "manage_cancel": {
+      "passed": 2,
+      "total": 2
+    },
+    "manage_downgrade": {
+      "passed": 2,
+      "total": 2
+    },
+    "manage_downgrade+return_color": {
+      "passed": 0,
+      "total": 1
+    },
+    "manage_upgrade": {
+      "passed": 2,
+      "total": 2
+    },
+    "manage_upgrade+return_size": {
+      "passed": 0,
+      "total": 1
+    },
+    "promo_code_invalid": {
+      "passed": 1,
+      "total": 2
+    },
+    "promo_code_out_of_date": {
+      "passed": 2,
+      "total": 2
+    },
+    "return_color": {
+      "passed": 1,
+      "total": 2
+    },
+    "return_color+manage_downgrade": {
+      "passed": 0,
+      "total": 1
+    },
+    "return_size": {
+      "passed": 1,
+      "total": 2
+    },
+    "return_size+manage_downgrade": {
+      "passed": 0,
+      "total": 1
+    },
+    "return_stain": {
+      "passed": 1,
+      "total": 2
+    }
+  },
+  "failed_cases": [
+    "conversation-01",
+    "conversation-03",
+    "conversation-05",
+    "conversation-13",
+    "conversation-17",
+    "conversation-18",
+    "conversation-19",
+    "conversation-20"
+  ],
+  "run_errors": []
+}
