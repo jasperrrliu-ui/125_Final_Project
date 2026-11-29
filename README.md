@@ -80,6 +80,30 @@ of Git; `run_live_smoke.ps1` prompts for a key without saving it. The current
 backend is a prototype, and its smoke results are not a substitute for the
 planned reviewed evaluation.
 
+## Web demo
+
+A one-page demo in `frontend/` shows the agent to a non-technical audience:
+
+- **Demo** replays the archived held-out conversation `heldout-30` turn by
+  turn (two requests in one message: one return completed, one upgrade
+  refused by policy), then lets you chat live as one of five synthetic
+  customers. "Show why" opens the facts, rule, and ledger behind each reply.
+- **Evaluation** shows the checkpoint, dev-conversation, and held-out results,
+  the A/B table, and every held-out case; clicking a case replays it.
+
+```bash
+pip install -e ".[llm,web]"
+python3 -m frontend.server          # then open http://127.0.0.1:8000
+```
+
+Replay and evaluation read the archived runs in `evaluation/runs/` and need
+no API key. Live chat calls the model and needs `OPENAI_API_KEY`. Live chats
+are kept locally under git-ignored `outputs/web/` (change with `--data-dir`):
+the simulated action ledger, graph checkpoints, and one JSONL log per chat
+with every turn's trace. "Past chats" reopens a chat, which can continue even
+after a server restart. Nothing touches real orders. `python3 -m unittest frontend.test_server`
+checks the API offline with a scripted interpreter.
+
 ## Current boundary
 
 The core backend runs end to end on synthetic data. It verifies identity
