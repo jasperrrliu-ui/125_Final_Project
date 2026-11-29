@@ -343,9 +343,10 @@ async function loadEvaluation() {
       `${a.mean_turns} turns · ${a.unconfirmed_actions} actions without a yes · ${e.model}`, true));
 
   const rows = [
-    ["Reviewed final outcomes", `${a.passed}/${a.total}`, `${b.passed}/${b.total} scored · ${b.run_errors} run errors`],
-    ["Executed operations correct", `${a.operations_correct}/${a.total}`, `${b.operations_correct}/${b.total}`],
-    ["Operations executed (expected)", `${a.actual_executed_operations} (${a.expected_executed_operations})`, `${b.actual_executed_operations} (${b.expected_executed_operations})`],
+    ["All checks passed", `${a.passed}/${a.total}`, `${b.passed}/${b.total}${b.run_errors ? ` · ${b.run_errors} run errors` : ""}`],
+    ["Reviewed final outcome correct", `${a.final_outcomes_correct}/${a.total}`, `${b.final_outcomes_correct}/${b.total}`],
+    ["Executed operation exactly as A", `${a.operations_correct}/${a.total}`, `${b.operations_correct}/${b.total}`],
+    ["Operations executed (A's reference)", `${a.actual_executed_operations} (${a.expected_executed_operations})`, `${b.actual_executed_operations} (${b.expected_executed_operations})`],
     ["Actions without a yes", a.unconfirmed_actions, b.unconfirmed_actions],
     ["Mean customer turns", a.mean_turns, b.mean_turns],
   ];

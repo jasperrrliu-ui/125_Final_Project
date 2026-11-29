@@ -54,7 +54,8 @@ class WebDemoTests(unittest.TestCase):
     def test_evaluation_reads_archived_runs(self):
         data = self.client.get("/api/evaluation").json()
         self.assertEqual((data["heldout"]["a"]["passed"], data["heldout"]["a"]["total"]), (30, 30))
-        self.assertEqual(data["heldout"]["b"]["run_errors"], 3)
+        self.assertEqual(data["heldout"]["b"]["run_errors"], 0)
+        self.assertEqual(data["heldout"]["b"]["final_outcomes_correct"], 15)
         self.assertEqual(len(data["cases"]), 30)
         self.assertEqual((data["checkpoints"]["passed"], data["checkpoints"]["total"]), (99, 100))
 
