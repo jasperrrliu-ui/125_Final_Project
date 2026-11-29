@@ -1,0 +1,13 @@
+{
+  "kind": "offline_rescore",
+  "system": "A",
+  "scorer": "evaluation.score_policy_ab",
+  "created_at": "2026-11-29T02:05:58.064366+00:00",
+  "source_run": "evaluation/runs/20261129T005342Z-gpt-5.4-mini-heldout",
+  "source_results_sha256": "f68814cdfa440019ba19bd2aeb49bee5cbcb2a12642de340f149e51bb19250fc",
+  "source_run_sha256": "5f523eab54882b91d68ad662ff38d154bb098b96573e08a42dfa79d293ab3f01",
+  "heldout_cases_sha256": "90bb15f2b4b52ebfcf88de909601b7dd82c024b3fca9ac921e2b18f19bfa293a",
+  "heldout_labels_sha256": "09a94dd7318542f79fb9a4853f553ca7c32d9e9a4ac34da7fbca511d88c080a4",
+  "operation_reference": "archived A operations under reviewed policy v1.2.0",
+  "model_calls": 0
+}

@@ -73,3 +73,15 @@ answer now receives a new code instead of a handoff). Only that case changed.
    The run is appended to `runs.jsonl` (model, commit, hashes, score), so the
    number of times the held-out set was used is on record. Commit that file
    with the run outputs.
+
+3. **B decision-module ablation**, using the fixed common scorer:
+
+   ```bash
+   .venv/bin/python -m evaluation.rescore_policy_ab
+   .venv/bin/python -m evaluation.run_prompt_baseline --heldout
+   ```
+
+   The B run appends its own `mode: prompt` row to `runs.jsonl`. Commit that
+   row and the B output after the run; compare the common A/B final-outcome,
+   operation, completion, and consent checks. The operation reference comes
+   from A's archived reviewed-policy-v1.2.0 actions.

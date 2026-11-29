@@ -1,8 +1,4 @@
-"""Run B (policy in prompt) or C (retrieved policy) on conversation cases.
-
-Reviewed labels score final outcomes and consent. Action/payload correctness
-is exported separately for source-guideline review.
-"""
+"""Run the policy-in-prompt decision ablation on conversation cases."""
 
 from __future__ import annotations
 
@@ -16,16 +12,16 @@ import tempfile
 from typing import Any
 
 from evaluation.conversation import _active, customer_answer
-from evaluation.policy_baselines import (BaselineSimulationGate, OpenAIPolicyClient,
-                                         PolicyDecisionProvider, PolicySourceIndex)
+from evaluation.prompt_baseline import (BaselineSimulationGate, OpenAIPolicyClient,
+                                        PolicyDecisionProvider, PolicyPromptSources)
 from evaluation.run_model import _commit, _hash, _write_jsonl
 from evaluation.score import CASES, REFERENCE, ROOT, load_references, read_jsonl
-from evaluation.score_policy_baselines import score_case, summarize
+from evaluation.score_policy_ab import A_RUN, load_a_operations, score_case, summarize
 from evaluation.sources import GUIDELINES, POLICY
 
 
 def run_case(case: dict, interpreter: Any, policy_client: Any,
-             sources: PolicySourceIndex, *, mode: str, top_k: int = 3) -> dict:
+             sources: PolicyPromptSources) -> dict:
     """Use the same graph, reads, customer, and confirmation path as production."""
     from langchain_core.messages import HumanMessage
     from langgraph.checkpoint.sqlite import SqliteSaver
@@ -41,8 +37,8 @@ def run_case(case: dict, interpreter: Any, policy_client: Any,
     with tempfile.TemporaryDirectory() as tmp:
         folder = Path(tmp)
         ledger = ActionLedger(folder / "actions.sqlite")
-        provider = PolicyDecisionProvider(mode, policy_client, sources, top_k=top_k)
-        gate = BaselineSimulationGate(ledger, mode)
+        provider = PolicyDecisionProvider(policy_client, sources)
+        gate = BaselineSimulationGate(ledger)
         with SqliteSaver.from_conn_string(str(folder / "checkpoints.sqlite")) as saver:
             graph = build_graph(interpreter, gate, saver, coupon_lookup=lookup,
                                 decision_provider=provider)
@@ -70,7 +66,7 @@ def run_case(case: dict, interpreter: Any, policy_client: Any,
                 if message is None:
                     stop_reason = "unanswered_question" if pending else "stalled"
                     break
-            return {"case_id": case["id"], "baseline": mode,
+            return {"case_id": case["id"], "baseline": "prompt",
                     "stop_reason": stop_reason, "transcript": transcript,
                     "ledger": ledger.list_conversation(case["id"]),
                     "requests": state.get("requests") or [],
@@ -92,9 +88,20 @@ def _diagnostics(results: list[dict], errors: list[dict], selected: int) -> dict
             "stop_reasons": {r["case_id"]: r["stop_reason"] for r in results}}
 
 
+def _record_heldout_run(log_path: Path, metadata: dict, summary: dict,
+                        output: Path, selected: int) -> None:
+    """Append a B provenance row after a held-out invocation finishes."""
+    record = {**metadata, "layer": "heldout", "output": str(output),
+              "passed": summary["overall"]["passed"],
+              "total": summary["overall"]["total"],
+              "not_scored": summary["overall"]["not_scored"],
+              "partial": selected != 30}
+    with open(log_path, "a", encoding="utf-8", newline="\n") as fh:
+        fh.write(json.dumps(record, sort_keys=True) + "\n")
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__.split("\n")[0])
-    parser.add_argument("--mode", choices=("prompt", "retrieval"), required=True)
     parser.add_argument("--model", default=os.getenv("RETAIL_AGENT_MODEL", "gpt-5.4-mini"))
     parser.add_argument("--cases", type=Path, default=CASES / "conversation.jsonl",
                         help="Conversation JSONL; default is the development set")
@@ -104,16 +111,12 @@ def main() -> int:
                         help="Use the frozen 30-case held-out set and reviewed labels")
     parser.add_argument("--case-id", action="append")
     parser.add_argument("--limit", type=int)
-    parser.add_argument("--top-k", type=int, default=3,
-                        help="Retrieved subflows for mode=retrieval")
     parser.add_argument("--validate-only", action="store_true",
                         help="Check cases, labels, freeze, and policy sources without model calls")
     parser.add_argument("--output", type=Path, help="New output directory")
     args = parser.parse_args()
     if args.limit is not None and args.limit < 1:
         parser.error("--limit must be positive")
-    if args.top_k < 1:
-        parser.error("--top-k must be positive")
     if args.heldout and (args.cases != CASES / "conversation.jsonl" or args.reference):
         parser.error("--heldout selects its case and reference files automatically")
     if args.heldout:
@@ -147,25 +150,26 @@ def main() -> int:
         for case in cases:
             if (case["id"], "conversation") not in references:
                 parser.error(f"{case['id']}: missing reviewed conversation label")
+    a_operations = load_a_operations() if args.heldout else None
     if args.validate_only:
-        sources = PolicySourceIndex()
-        print(f"Validated {len(cases)} cases, {len(sources.chunks)} guideline subflows, "
+        sources = PolicyPromptSources()
+        print(f"Validated {len(cases)} cases, {len(sources.full_keys)} guideline subflows, "
               f"and {'reviewed labels' if references else 'no reference labels'}.")
         return 0
     from agent.retail_graph.llm_interpreter import OpenAIInterpreter
     interpreter = OpenAIInterpreter(args.model)
     policy_client = OpenAIPolicyClient(args.model)
-    sources = PolicySourceIndex()
+    sources = PolicyPromptSources()
     started = datetime.now(timezone.utc)
     safe_model = re.sub(r"[^A-Za-z0-9_.-]", "_", args.model)
     output = args.output or ROOT / "outputs" / "evaluation" / \
-        f"{started:%Y%m%dT%H%M%SZ}-{safe_model}-baseline-{args.mode}"
+        f"{started:%Y%m%dT%H%M%SZ}-{safe_model}-baseline-prompt"
     output.mkdir(parents=True, exist_ok=False)
     results, scores, errors = [], [], []
     for case in cases:
+        print(f"{case['id']}: starting", flush=True)
         try:
-            result = run_case(case, interpreter, policy_client, sources,
-                              mode=args.mode, top_k=args.top_k)
+            result = run_case(case, interpreter, policy_client, sources)
         except Exception as exc:
             errors.append({"case_id": case["id"],
                            "error": f"{type(exc).__name__}: {exc}"})
@@ -174,24 +178,31 @@ def main() -> int:
         results.append(result)
         if references is not None:
             scores.append(score_case(case, result,
-                                     references[(case["id"], "conversation")]))
+                                     references[(case["id"], "conversation")],
+                                     a_operations))
         status = ("PASS" if scores[-1]["passed"] else "FAIL") if references \
             else result["stop_reason"]
         print(f"{case['id']}: {status} ({len(result['transcript'])} turns)", flush=True)
     diagnostics = _diagnostics(results, errors, len(cases))
-    summary = summarize(scores, errors, len(cases)) if references else diagnostics
+    summary = summarize(scores, errors, len(cases),
+                        operations_scored=a_operations is not None) if references else diagnostics
     if references:
         summary["diagnostics"] = diagnostics
-    metadata = {"mode": args.mode, "model": args.model, "top_k": args.top_k,
+    metadata = {"mode": "prompt", "model": args.model,
                 "started_at": started.isoformat(),
                 "finished_at": datetime.now(timezone.utc).isoformat(),
                 "commit": _commit(), "selected_cases": len(cases),
                 "input_sha256": {"cases": _hash(case_path),
                                  "raw_data/guidelines.json": _hash(GUIDELINES),
-                                 "shared_schema/policy_v1.json": _hash(POLICY),
+                                 "processed_data/policy/policy_v1.json": _hash(POLICY),
                                  **({"reference_labels": _hash(reference_path)}
                                     if reference_path else {})},
-                "scoring_scope": "reviewed_final_outcomes_and_consent_only"
+                "operation_reference": {
+                    "source": str(A_RUN.relative_to(ROOT)),
+                    "results_sha256": _hash(A_RUN / "results.jsonl"),
+                    "policy_version": "1.2.0"} if a_operations is not None else None,
+                "scoring_scope": "reviewed_final_outcomes_operations_and_consent"
+                if a_operations is not None else "reviewed_final_outcomes_and_consent_only"
                 if references else "diagnostics_only"}
     _write_jsonl(output / "results.jsonl", results)
     if references:
@@ -208,17 +219,24 @@ def main() -> int:
                                      encoding="utf-8")
     headline = (f"Reviewed final outcomes: {summary['overall']['passed']}/"
                 f"{summary['overall']['total']}; " if references else "No reference labels; ")
-    report = (f"# {args.mode.title()} policy baseline\n\n"
+    report = ("# Policy-in-prompt decision ablation (B)\n\n"
               + headline + f"{len(errors)} run errors.\n"
               f"Cases completed: {diagnostics['completed']}/{len(cases)}; "
               f"unconfirmed actions: {summary['overall']['unconfirmed_actions'] if references else 'not scored'}.\n"
               f"Policy-model calls: {diagnostics['policy_model_calls']}; "
-              f"blocked actions: {diagnostics['blocked_actions']}.\n\n"
-              "The score checks reviewed final outcomes and explicit customer "
-              "consent. It does not check internal rule IDs or exact action "
-              "payloads. Review `action_review.jsonl` against the source guidelines "
-              "before claiming policy compliance.\n\n"
-              "The isolated ledger never re-runs the policy engine.\n")
+              f"blocked actions: {diagnostics['blocked_actions']}.\n"
+              + (f"Operations correct: {summary['overall']['operations_correct']}/"
+                 f"{summary['overall']['total']} cases; "
+                 f"{summary['overall']['actual_executed_operations']} actual vs "
+                 f"{summary['overall']['expected_executed_operations']} expected "
+                 "executed operations.\n" if a_operations is not None else "")
+              + ("\nThe score checks reviewed final outcomes, executed operations, "
+                 "and explicit customer consent. The operation-level reference is "
+                 "derived from A's archived, reviewed policy v1.2.0 held-out run, "
+                 "rather than an independent action label set.\n"
+                 if a_operations is not None else
+                 "\nDevelopment scores check final outcomes and consent only.\n")
+              + "The isolated ledger does not re-run the policy gate.\n")
     if references:
         report += "\n## Failed cases\n\n"
         report += "\n".join(f"- `{score['case_id']}`: " + ", ".join(
@@ -226,6 +244,9 @@ def main() -> int:
             for score in scores if not score["passed"]) or "None."
         report += "\n"
     (output / "report.md").write_text(report, encoding="utf-8")
+    if args.heldout:
+        _record_heldout_run(ROOT / "evaluation" / "heldout" / "runs.jsonl",
+                            metadata, summary, output, len(cases))
     print(f"Report: {output / 'report.md'}")
     return 1 if errors else 0
 
