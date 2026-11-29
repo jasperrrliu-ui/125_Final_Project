@@ -118,6 +118,16 @@ SYSTEM_PROMPT = (
 )
 
 
+def request_limits() -> dict[str, Any]:
+    """Per-request timeout and retries, so one stuck API call fails fast.
+
+    The OpenAI client otherwise waits up to 10 minutes per attempt and retries
+    silently, which looks like a frozen evaluation run.
+    """
+    return {"timeout": float(os.getenv("RETAIL_AGENT_TIMEOUT_S", "60")),
+            "max_retries": int(os.getenv("RETAIL_AGENT_MAX_RETRIES", "2"))}
+
+
 class OpenAIInterpreter:
     def __init__(self, model_name: str | None = None):
         from langchain_openai import ChatOpenAI
@@ -125,7 +135,7 @@ class OpenAIInterpreter:
         model_name = model_name or os.getenv("RETAIL_AGENT_MODEL") or "gpt-5.4-mini"
         if not os.getenv("OPENAI_API_KEY"):
             raise ValueError("Set OPENAI_API_KEY before using the real LLM adapter")
-        self.model = ChatOpenAI(model=model_name)
+        self.model = ChatOpenAI(model=model_name, **request_limits())
         self.extractor = self.model.with_structured_output(
             TurnExtraction, method="function_calling", strict=False
         )
