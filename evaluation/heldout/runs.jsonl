@@ -1,0 +1,2 @@
+{"model":"gpt-5.4-mini","started_at":"2026-11-29T00:53:42.417313+00:00","finished_at":"2026-11-29T00:55:17.244252+00:00","layer":"heldout","selected_cases":30,"commit":"df496dd03bd00214c60fafc3bdede75e3102d29b","input_sha256":{"heldout/conversation.jsonl":"90bb15f2b4b52ebfcf88de909601b7dd82c024b3fca9ac921e2b18f19bfa293a","heldout/reference_labels.jsonl":"09a94dd7318542f79fb9a4853f553ca7c32d9e9a4ac34da7fbca511d88c080a4"},"output":"evaluation/runs/20261129T005342Z-gpt-5.4-mini-heldout","passed":30,"total":30,"not_scored":0,"partial":false}
+
