@@ -1,0 +1,107 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Retail Policy Agent</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/static/app.css">
+</head>
+<body>
+<header class="topbar">
+  <div class="brand">
+    <div class="logo" aria-hidden="true">RA</div>
+    <div class="brand-name">Retail Policy Agent</div>
+    <span class="pill" id="model-pill">policy v1.2.0</span>
+  </div>
+  <nav aria-label="Sections" class="nav">
+    <button class="nav-link active" data-view="demo">Demo</button>
+    <button class="nav-link" data-view="evaluation">Evaluation</button>
+  </nav>
+</header>
+
+<main>
+  <!-- ============================== DEMO ============================== -->
+  <section id="view-demo" class="view demo">
+    <section class="chat-card" aria-label="Conversation">
+      <div class="chat-toolbar">
+        <div role="tablist" aria-label="Mode" class="segmented">
+          <button role="tab" id="tab-replay" class="seg active" aria-selected="true">1 · Replay a case</button>
+          <button role="tab" id="tab-live" class="seg" aria-selected="false">2 · Try it yourself</button>
+        </div>
+        <button id="toggle-trace" class="btn">Show why</button>
+      </div>
+
+      <div id="replay-bar" class="subbar">
+        <div class="case-title">
+          <div class="strong" id="replay-title">Loading…</div>
+          <div class="muted small" id="replay-sub"></div>
+        </div>
+        <span class="spacer"></span>
+        <span class="muted small" id="replay-count"></span>
+        <button id="btn-next" class="btn primary">Next turn</button>
+        <button id="btn-all" class="btn">Play all</button>
+        <button id="btn-reset" class="btn">Reset</button>
+      </div>
+
+      <div id="live-bar" class="subbar hidden">
+        <label for="customer-select" class="muted small">You are</label>
+        <select id="customer-select"></select>
+        <span class="spacer"></span>
+        <button id="btn-new-chat" class="btn">New chat</button>
+      </div>
+      <div id="situation" class="situation hidden"></div>
+
+      <div id="messages" class="messages" aria-live="polite"></div>
+
+      <form id="composer" class="composer">
+        <div id="suggestions" class="suggestions hidden"></div>
+        <div class="composer-row">
+          <label for="msg" class="sr-only">Message</label>
+          <input id="msg" autocomplete="off" placeholder="Replaying a recorded case…" disabled>
+          <button type="submit" id="send" class="btn primary big" disabled>Send</button>
+        </div>
+        <div id="live-error" class="error hidden" role="alert"></div>
+      </form>
+    </section>
+
+    <aside id="trace" class="trace hidden" aria-label="Decision trace">
+      <div class="trace-head">
+        <h2>Why the agent did that</h2>
+        <button id="close-trace" class="icon-btn" aria-label="Close">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg>
+        </button>
+      </div>
+      <p class="note">The model only reads the customer. The policy engine decides. Nothing is written without a yes.</p>
+      <div id="trace-body"></div>
+    </aside>
+  </section>
+
+  <!-- =========================== EVALUATION =========================== -->
+  <section id="view-evaluation" class="view evaluation hidden">
+    <div class="eval-wrap">
+      <div class="eval-head">
+        <h1>Three layers of evidence</h1>
+        <p>Checkpoints test single decisions. Full conversations test the whole loop with a simulated customer. The held-out set was frozen by hash before any run.</p>
+      </div>
+      <div id="eval-cards" class="cards"></div>
+      <section class="panel" aria-label="A versus B">
+        <div class="panel-head"><h2>Held-out: policy engine (A) vs policy in the prompt (B)</h2></div>
+        <div class="table-wrap"><table id="ab-table" class="table"></table></div>
+        <p class="caveat">B swaps the policy engine for one model call that reads the ABCD guidelines; everything else is shared. Most of B's failures come from its fact interface: it asked for facts that do not apply to the request (18 of 31 calls asked for the coupon-only check), so most cases were handed off. Read this as evidence about this B implementation, not a clean estimate of the engine's effect.</p>
+      </section>
+      <section class="panel" aria-label="Held-out cases">
+        <div class="panel-head">
+          <h2>Held-out cases</h2>
+          <span class="muted small">Click a case to replay A's conversation</span>
+        </div>
+        <div class="table-wrap"><table id="case-table" class="table cases"></table></div>
+      </section>
+    </div>
+  </section>
+</main>
+
+<script src="/static/app.js"></script>
+</body>
+</html>
