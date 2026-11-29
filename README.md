@@ -1,119 +1,102 @@
-# 125 Final Project: Retail Customer Service Agent
+# Retail Policy Agent
 
-A course prototype of a policy-guided customer service agent for eight retail
-request types. It uses [ABCD](https://github.com/asappresearch/abcd) as a source
-of fictional conversations and policy text, then builds a separate, explicitly
-simulated business database so the agent can query accounts, orders, products,
-and coupon checkout attempts. No action changes a real store or payment system.
+A customer-service agent for eight retail request types (returns, order
+changes, shipping speed, promo codes) that follows a written policy instead
+of improvising. The model only reads what the customer says; a deterministic
+policy engine decides what to ask and what is allowed; a gate re-checks every
+action, and nothing is recorded until the customer explicitly says yes.
 
-## Where to start
+Data and policy come from [ABCD](https://github.com/asappresearch/abcd),
+rebuilt into a simulated store database. No action touches a real store or
+payment system.
 
-| Path | What it contains |
+## Results
+
+| Evaluation | Result |
 | --- | --- |
-| [`raw_data/`](raw_data/README.md) | Unmodified ABCD files and source provenance. |
-| [`processed_data/`](processed_data/README.md) | The complete raw-to-processed data lineage, 808-customer simulation, SQLite schema, and policy v1. |
-| [`agent/`](agent/README.md) | LangGraph workflow, policy engine, read-only business tools, policy gate, simulated action ledger, and local coupon Oracle. |
-| [`evaluation/`](evaluation/README.md) | CP1, CP2, and full-conversation test cases built from the synthetic database, and the harness that runs them. |
-| [`docs/POLICY_V1.md`](docs/POLICY_V1.md) | Policy v1 (generated from `processed_data/policy/policy_v1.json`, the single source of truth). |
-| [`docs/WORKFLOW.md`](docs/WORKFLOW.md) | Current workflow and the two business evaluation checkpoints. |
-| [`docs/STATUS.md`](docs/STATUS.md) | Implemented components, verified results, limitations, and next work. |
+| Checkpoints: information gathering (CP1) and decisions (CP2), 100 cases | **99/100** |
+| Full conversations with a simulated customer, 20 dev cases | **19/20**, 3.2 turns |
+| Frozen held-out conversations, 30 cases, run once | **30/30**, 2.57 turns, 0 actions without consent |
+| Ablation: policy in the prompt instead of the engine, same 30 cases | 12/30 (15/30 on final outcome) |
 
-## Data path
+Details, every run, and caveats: [`results.md`](results.md).
 
-```text
-ABCD raw conversations + scenario facts + guidelines
-    |-- select eight request types, preserve original train/dev/test splits
-    |-- regroup 1,148 selected conversations into 808 simulated customers
-    |     while retaining source IDs, splits, and membership levels
-    |-- construct account/order/item SQLite tables and synthetic identity values
-    `-- policy v1: draft policy (not yet reviewed) transcribed from guidelines.json,
-          each rule linked to its source path, plus general rules
-          (identity, confirmation, decline vs handoff)
+## Try it
 
-Separate project simulation: platform checkout records + mock merchant coupons
-    -> local Oracle HTTP service (ABCD does not provide these records)
-```
-
-The smoke conversations and the 32 combined-request prompts are **synthetic
-test inputs, not ABCD gold labels**. The 120 evaluation cases now have 128
-reviewed reference labels in `evaluation/labels/reference_labels.jsonl`.
-See the [data README](processed_data/README.md) for exact
-counts, field provenance, schema decisions, and known gaps.
-
-## Run locally
-
-Use Python 3.11+ from the repository root. On Windows PowerShell:
-
-```powershell
-python -m venv .venv
-.\.venv\Scripts\python -m pip install -e ".[llm]"
-.\.venv\Scripts\python -m agent.retail_graph.smoke_agent --scripted
-.\.venv\Scripts\python -m unittest -q agent.action_log.test_action_ledger agent.action_log.test_policy_gate agent.policy.test_engine agent.retail_tools.test_read_tools agent.retail_tools.test_check_coupon agent.retail_graph.test_graph agent.oracle_demo.test_core evaluation.test_cases evaluation.test_labeling evaluation.test_scoring evaluation.test_conversation evaluation.test_heldout
-```
-
-The scripted smoke runs ten multi-turn conversations covering all eight
-intents through the compiled graph, the real policy engine and gate, actual
-read-only SQLite tools, and a local Oracle HTTP server. It does **not**
-measure LLM accuracy. The local Oracle and chat runtime databases are created
-under ignored `outputs/`.
-
-To evaluate the real interpreter on the 100 CP1/CP2 checkpoint cases, set
-`OPENAI_API_KEY` locally and run:
-
-```powershell
-.\.venv\Scripts\python -m evaluation.run_model --model gpt-5.4-mini --layers cp1,cp2
-```
-
-Results and a failure report go under ignored `outputs/evaluation/`. Start
-with `--limit 2` or `--case-id cp1-opening-01` for a small trial. Full
-conversation simulation is still planned; see [evaluation](evaluation/README.md).
-
-To rebuild the checked-in processed data from the original sources:
-
-```powershell
-.\.venv\Scripts\python scripts\build_synthetic_customers.py
-.\.venv\Scripts\python scripts\render_policy_doc.py   # after editing policy_v1.json
-```
-
-The real-model smoke uses `gpt-5.4-mini` by default. Keep API credentials out
-of Git; `run_live_smoke.ps1` prompts for a key without saving it. The current
-backend is a prototype, and its smoke results are not a substitute for the
-planned reviewed evaluation.
-
-## Web demo
-
-A one-page demo in `frontend/` shows the agent to a non-technical audience:
-
-- **Demo** replays the archived held-out conversation `heldout-30` turn by
-  turn (two requests in one message: one return completed, one upgrade
-  refused by policy), then lets you chat live as one of five synthetic
-  customers. "Show why" opens the facts, rule, and ledger behind each reply.
-- **Evaluation** shows the checkpoint, dev-conversation, and held-out results,
-  the A/B table, and every held-out case; clicking a case replays it.
+Python 3.11+, from the repository root:
 
 ```bash
+python -m venv .venv && source .venv/bin/activate
 pip install -e ".[llm,web]"
-python3 -m frontend.server          # then open http://127.0.0.1:8000
+cp .env.example .env        # put your OPENAI_API_KEY here; .env is git-ignored
+python -m frontend.server   # open http://127.0.0.1:8000
 ```
 
-Replay and evaluation read the archived runs in `evaluation/runs/` and need
-no API key. Live chat calls the model and needs `OPENAI_API_KEY`: export it,
-or copy `.env.example` to `.env` and put the key there. `.env` is git-ignored
-and the server reads it at startup; the key stays on the server and is never
-sent to the browser. Live chats
-are kept locally under git-ignored `outputs/web/` (change with `--data-dir`):
-the simulated action ledger, graph checkpoints, and one JSONL log per chat
-with every turn's trace. "Past chats" reopens a chat, which can continue even
-after a server restart. Nothing touches real orders. `python3 -m unittest frontend.test_server`
-checks the API offline with a scripted interpreter.
+- **Demo**: replay a recorded held-out conversation turn by turn (one message,
+  two requests: a return completed, an upgrade refused by policy), then chat
+  live as one of five synthetic customers. **Show why** opens the facts, the
+  rule, and the ledger behind each reply. Past chats are kept locally under
+  `outputs/web/` and can be reopened.
+- **Evaluation**: the results above, the A/B table, and all 30 held-out
+  cases; click one to replay it.
 
-## Current boundary
+Replay and Evaluation work without an API key. Every command-line tool also
+reads `.env`.
 
-The core backend runs end to end on synthetic data. It verifies identity
-(email, or name + zip), collects the order, item, or coupon, looks up records,
-asks only for the facts the policy still needs, and then declines with a
-reason, hands off, or offers options. Nothing is recorded until the customer
-picks an option and says yes; the policy gate then re-checks it. The web
-demo is for local use: it has no real authentication, and it keeps its own
-structured traces instead of Langfuse. There is no ABCD gold set or real
-coupon issuer. See [project status](docs/STATUS.md).
+## How it works
+
+```text
+customer message
+  -> understand   LLM fills a fixed schema: requests, identity, facts, choice, yes/no
+  -> route        deterministic ladder: verify identity -> look up order -> ask for
+                  missing facts -> policy engine decides (need / options / decline / handoff)
+  -> query        read-only tools: customer, order, coupon (local Oracle)
+  -> authorize    policy gate re-reads records, re-runs the engine, needs an explicit yes
+  -> reply        and an append-only simulated action ledger
+```
+
+The policy lives in one file, [`policy_v1.json`](processed_data/policy/policy_v1.json)
+(v1.2.0, rendered as [`docs/POLICY_V1.md`](docs/POLICY_V1.md)); every rule
+cites the ABCD guideline it comes from. More: [`docs/WORKFLOW.md`](docs/WORKFLOW.md).
+
+## Repository map
+
+| Path | Contents |
+| --- | --- |
+| [`agent/`](agent/README.md) | LangGraph workflow, policy engine, read-only tools, policy gate, action ledger, local coupon Oracle |
+| [`frontend/`](frontend/server.py) | Web demo: FastAPI server and a single static page |
+| [`evaluation/`](evaluation/README.md) | Cases, labeling and audit scripts, runners, scorers, frozen held-out set, archived runs |
+| [`processed_data/`](processed_data/README.md) | Simulated customers and orders (SQLite) and the policy file |
+| [`raw_data/`](raw_data/README.md) | Unmodified ABCD files and provenance |
+| [`scripts/`](scripts) | Rebuild the simulated database; render the policy document |
+| [`docs/`](docs) | Policy, workflow, and a dated project log ([`STATUS.md`](docs/STATUS.md)) |
+
+## Reproduce
+
+```bash
+python -m unittest discover -s agent -t . -q          # agent
+python -m unittest discover -s evaluation -t . -q     # cases, labels, scorers
+python -m unittest discover -s frontend -t . -q       # web demo, offline
+python -m agent.retail_graph.smoke_agent --scripted   # 10 multi-turn conversations, no model
+
+# With an API key (writes to git-ignored outputs/evaluation/):
+python -m evaluation.run_model --layers cp1,cp2       # 100 checkpoint cases
+python -m evaluation.run_conversations                # 20 dev conversations
+```
+
+The held-out set is frozen and is not run by default; see
+[`evaluation/heldout/README.md`](evaluation/heldout/README.md). To rebuild the
+data: `python scripts/build_synthetic_customers.py`, and after editing the
+policy, `python scripts/render_policy_doc.py` then
+`python -m evaluation.build_cases`.
+
+## Limits
+
+- Customers, orders, and coupon records are simulated; actions go to a
+  simulated ledger. There is no real authentication.
+- Evaluation customers are scripted simulators, not people.
+- The held-out set was re-frozen once, before any run, after label review
+  changed policy to 1.2.0. B used it twice; its first run is excluded because
+  of a defect in B's fact interface.
+- The web demo is for local use: it has no login or rate limit, so do not
+  expose it publicly with your key.

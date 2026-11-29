@@ -22,6 +22,7 @@ from typing import Any
 from evaluation.conversation import _active, customer_answer, score_conversation, summarize_conversations
 from evaluation.run_model import _commit, _hash, _write_jsonl
 from evaluation.score import CASES, REFERENCE, ROOT, load_references, read_jsonl
+from agent.env import load_dotenv
 
 HELDOUT = ROOT / "evaluation" / "heldout"
 HELDOUT_CASES = HELDOUT / "conversation.jsonl"
@@ -108,6 +109,7 @@ def _report(summary: dict, scores: list[dict]) -> str:
 
 
 def main() -> int:
+    load_dotenv()  # OPENAI_API_KEY etc. from a local .env, if present
     parser = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     parser.add_argument("--model", default=os.getenv("RETAIL_AGENT_MODEL", "gpt-5.4-mini"))
     parser.add_argument("--case-id", action="append", help="Repeat to select cases")

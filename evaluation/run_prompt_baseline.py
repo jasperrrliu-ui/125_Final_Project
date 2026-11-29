@@ -20,6 +20,7 @@ from evaluation.run_model import _commit, _hash, _write_jsonl
 from evaluation.score import CASES, REFERENCE, ROOT, load_references, read_jsonl
 from evaluation.score_policy_ab import A_RUN, load_a_operations, score_case, summarize
 from evaluation.sources import GUIDELINES, POLICY
+from agent.env import load_dotenv
 
 
 def run_case(case: dict, interpreter: Any, policy_client: Any,
@@ -117,6 +118,7 @@ def _record_heldout_run(log_path: Path, metadata: dict, summary: dict,
 
 
 def main() -> int:
+    load_dotenv()  # OPENAI_API_KEY etc. from a local .env, if present
     parser = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     parser.add_argument("--model", default=os.getenv("RETAIL_AGENT_MODEL", "gpt-5.4-mini"))
     parser.add_argument("--cases", type=Path, default=CASES / "conversation.jsonl",

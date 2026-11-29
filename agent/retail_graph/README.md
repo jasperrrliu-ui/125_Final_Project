@@ -32,17 +32,17 @@ text. Tests inject scripted interpreters.
 
 ## Run
 
-```powershell
+```bash
 # Local chat with the real model (coupon checks need the Oracle server running)
-.\.venv\Scripts\python -m agent.retail_graph.run_chat --thread-id demo-1
+python -m agent.retail_graph.run_chat --thread-id demo-1
 
 # Ten multi-turn smoke conversations, deterministic interpreter
-.\.venv\Scripts\python -m agent.retail_graph.smoke_agent --scripted
+python -m agent.retail_graph.smoke_agent --scripted
 
 # Same customer turns through the real model
-.\.venv\Scripts\python -m agent.retail_graph.smoke_agent --live
+python -m agent.retail_graph.smoke_agent --live
 
-.\.venv\Scripts\python -m unittest -v agent.retail_graph.test_graph
+python -m unittest -v agent.retail_graph.test_graph
 ```
 
 The smoke runner starts a disposable local Oracle HTTP server and writes a

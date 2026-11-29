@@ -38,6 +38,8 @@ from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
+from agent.env import load_dotenv
+
 ROOT = Path(__file__).resolve().parents[1]
 STATIC = Path(__file__).resolve().parent / "static"
 RUNS = ROOT / "evaluation" / "runs"
@@ -328,27 +330,6 @@ class LiveAgent:
 
 
 # ----------------------------------------------------------------------- app
-
-def load_dotenv(path: Path = ROOT / ".env") -> list[str]:
-    """Read KEY=value lines from a local, git-ignored .env file.
-
-    Variables already set in the environment win. Returns the names loaded,
-    never their values.
-    """
-    if not path.is_file():
-        return []
-    loaded = []
-    for line in path.read_text(encoding="utf-8").splitlines():
-        line = line.strip()
-        if not line or line.startswith("#") or "=" not in line:
-            continue
-        key, value = line.removeprefix("export ").split("=", 1)
-        key, value = key.strip(), value.strip().strip("'\"")
-        if key and value and key not in os.environ:
-            os.environ[key] = value
-            loaded.append(key)
-    return loaded
-
 
 class ChatIn(BaseModel):
     session_id: str = Field(min_length=1, max_length=80)

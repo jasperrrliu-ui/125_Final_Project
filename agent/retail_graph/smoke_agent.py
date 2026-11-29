@@ -33,6 +33,7 @@ from agent.oracle_demo.core import DEMO_TIME
 from agent.oracle_demo.stdlib_api import make_server
 from agent.retail_graph.graph import build_graph
 from agent.retail_tools.check_coupon import check_coupon
+from agent.env import load_dotenv
 
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -246,6 +247,7 @@ def run(*, live: bool = False, case_id: str | None = None) -> dict[str, Any]:
 
 
 def main() -> None:
+    load_dotenv()  # OPENAI_API_KEY etc. from a local .env, if present
     parser = argparse.ArgumentParser(description="Run multi-turn retail agent smoke conversations")
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument("--live", action="store_true", help="Call the configured LLM")
