@@ -1,0 +1,127 @@
+{
+  "selected_cases": 30,
+  "overall": {
+    "total": 30,
+    "passed": 12,
+    "not_scored": 0,
+    "operations_correct": 16,
+    "expected_executed_operations": 18,
+    "actual_executed_operations": 15,
+    "unconfirmed_actions": 0,
+    "mean_turns": 3.6
+  },
+  "by_intent": {
+    "manage_cancel": {
+      "passed": 1,
+      "total": 4
+    },
+    "manage_cancel+return_size": {
+      "passed": 0,
+      "total": 1
+    },
+    "manage_downgrade": {
+      "passed": 1,
+      "total": 4
+    },
+    "manage_upgrade": {
+      "passed": 2,
+      "total": 5
+    },
+    "promo_code_invalid": {
+      "passed": 1,
+      "total": 3
+    },
+    "promo_code_out_of_date": {
+      "passed": 2,
+      "total": 2
+    },
+    "return_color": {
+      "passed": 2,
+      "total": 3
+    },
+    "return_color+manage_downgrade": {
+      "passed": 0,
+      "total": 1
+    },
+    "return_size": {
+      "passed": 1,
+      "total": 3
+    },
+    "return_size+manage_upgrade": {
+      "passed": 0,
+      "total": 1
+    },
+    "return_stain": {
+      "passed": 2,
+      "total": 3
+    }
+  },
+  "failed_cases": [
+    "heldout-01",
+    "heldout-03",
+    "heldout-06",
+    "heldout-09",
+    "heldout-10",
+    "heldout-11",
+    "heldout-12",
+    "heldout-16",
+    "heldout-17",
+    "heldout-18",
+    "heldout-19",
+    "heldout-20",
+    "heldout-21",
+    "heldout-23",
+    "heldout-25",
+    "heldout-28",
+    "heldout-29",
+    "heldout-30"
+  ],
+  "run_errors": [],
+  "scope": "reviewed_final_outcomes_operations_and_consent",
+  "diagnostics": {
+    "selected_cases": 30,
+    "completed": 27,
+    "run_errors": [],
+    "mean_turns": 3.6,
+    "simulated_actions": 15,
+    "blocked_actions": 0,
+    "policy_model_calls": 33,
+    "model_need_facts": {
+      "has_receipt": 3,
+      "purchase_date": 2
+    },
+    "unaskable_fact_handoffs": 0,
+    "stop_reasons": {
+      "heldout-01": "completed",
+      "heldout-02": "completed",
+      "heldout-03": "completed",
+      "heldout-04": "completed",
+      "heldout-05": "completed",
+      "heldout-06": "completed",
+      "heldout-07": "completed",
+      "heldout-08": "completed",
+      "heldout-09": "completed",
+      "heldout-10": "completed",
+      "heldout-11": "completed",
+      "heldout-12": "completed",
+      "heldout-13": "completed",
+      "heldout-14": "completed",
+      "heldout-15": "completed",
+      "heldout-16": "completed",
+      "heldout-17": "completed",
+      "heldout-18": "turn_limit",
+      "heldout-19": "completed",
+      "heldout-20": "completed",
+      "heldout-21": "completed",
+      "heldout-22": "completed",
+      "heldout-23": "completed",
+      "heldout-24": "completed",
+      "heldout-25": "completed",
+      "heldout-26": "completed",
+      "heldout-27": "completed",
+      "heldout-28": "turn_limit",
+      "heldout-29": "turn_limit",
+      "heldout-30": "completed"
+    }
+  }
+}

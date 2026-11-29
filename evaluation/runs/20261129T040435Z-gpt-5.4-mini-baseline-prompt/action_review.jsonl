@@ -1,0 +1,15 @@
+{"action_type": "initiate_return", "case_id": "heldout-02", "intent": "return_size", "order_id": "1095890473", "outcome": "simulated", "payload": {"address_confirmed": true, "item_index": 0, "return_method": "by_mail"}}
+{"action_type": "initiate_return", "case_id": "heldout-03", "intent": "return_size", "order_id": "2465263722", "outcome": "simulated", "payload": {"address_confirmed": true, "item_index": 0, "return_method": "by_mail"}}
+{"action_type": "initiate_return", "case_id": "heldout-05", "intent": "return_color", "order_id": "7580179875", "outcome": "simulated", "payload": {"address_confirmed": true, "item_index": 0, "return_method": "by_mail"}}
+{"action_type": "initiate_return", "case_id": "heldout-06", "intent": "return_color", "order_id": "2972912908", "outcome": "simulated", "payload": {"address_confirmed": true, "item_index": 0, "return_method": "by_mail"}}
+{"action_type": "initiate_return", "case_id": "heldout-08", "intent": "return_stain", "order_id": "8466900733", "outcome": "simulated", "payload": {"address_confirmed": true, "item_index": 0, "return_method": "by_mail"}}
+{"action_type": "initiate_return", "case_id": "heldout-09", "intent": "return_stain", "order_id": "2716172569", "outcome": "simulated", "payload": {"address_confirmed": true, "item_index": 0, "return_method": "by_mail"}}
+{"action_type": "initiate_return", "case_id": "heldout-11", "intent": "manage_cancel", "order_id": "6948609915", "outcome": "simulated", "payload": {"address_confirmed": true, "item_index": 0, "return_method": "by_mail"}}
+{"action_type": "cancel_item_and_refund", "case_id": "heldout-12", "intent": "manage_cancel", "order_id": "8995095040", "outcome": "simulated", "payload": {"amount_cents": 7900, "item_index": 0}}
+{"action_type": "reschedule_delivery", "case_id": "heldout-14", "intent": "manage_upgrade", "order_id": "5230460272", "outcome": "simulated", "payload": {"delivery_window": "tomorrow"}}
+{"action_type": "reschedule_delivery", "case_id": "heldout-19", "intent": "manage_downgrade", "order_id": "5137816570", "outcome": "simulated", "payload": {"delivery_window": "tomorrow"}}
+{"action_type": "reschedule_delivery", "case_id": "heldout-20", "intent": "manage_downgrade", "order_id": "8651961587", "outcome": "simulated", "payload": {"delivery_window": "tomorrow"}}
+{"action_type": "reschedule_delivery", "case_id": "heldout-21", "intent": "manage_downgrade", "order_id": "5118775340", "outcome": "simulated", "payload": {"delivery_window": "tomorrow"}}
+{"action_type": "issue_promo_code", "case_id": "heldout-24", "intent": "promo_code_invalid", "order_id": null, "outcome": "simulated", "payload": {"discount_percent": 20}}
+{"action_type": "issue_promo_code", "case_id": "heldout-27", "intent": "promo_code_out_of_date", "order_id": null, "outcome": "simulated", "payload": {"discount_percent": 20}}
+{"action_type": "initiate_return", "case_id": "heldout-30", "intent": "return_size", "order_id": "7121269704", "outcome": "simulated", "payload": {"address_confirmed": true, "item_index": 0, "return_method": "by_mail"}}
