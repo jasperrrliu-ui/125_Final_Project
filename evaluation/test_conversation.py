@@ -48,6 +48,22 @@ class ConversationTests(unittest.TestCase):
         self.assertFalse(scored["passed"])
         self.assertEqual(scored["unconfirmed_actions"], 1)
 
+    def test_two_request_label_order_does_not_change_final_score(self):
+        case = dict(CASE)
+        case["expected"] = {"ledger": [
+            {"intent": "return_size", "policy_rule_id": "return_bronze"},
+            {"intent": "manage_downgrade", "policy_rule_id": "downgrade_member"}]}
+        result = {"ledger": [
+            {"intent": "return_size", "outcome": "declined",
+             "policy_rule_id": "return_bronze"},
+            {"intent": "manage_downgrade", "outcome": "declined",
+             "policy_rule_id": "downgrade_member"}],
+            "stop_reason": "completed", "transcript": []}
+        label = {"label": {"requests": [
+            {"intent": "manage_downgrade", "final": "declined_by_policy"},
+            {"intent": "return_size", "final": "declined_by_policy"}]}}
+        self.assertTrue(score_conversation(case, result, label)["passed"])
+
 
 if __name__ == "__main__":
     unittest.main()
