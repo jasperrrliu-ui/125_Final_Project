@@ -18,7 +18,8 @@ from evaluation.score_policy_ab import A_RUN, HELDOUT, load_a_operations, score_
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--a-run", type=Path, default=A_RUN)
-    parser.add_argument("--output", type=Path, default=A_RUN / "rescore-ab")
+    parser.add_argument("--output", type=Path,
+                        help="New output directory; default is timestamped under outputs/evaluation")
     args = parser.parse_args()
     case_path = HELDOUT / "conversation.jsonl"
     label_path = HELDOUT / "reference_labels.jsonl"
@@ -36,13 +37,16 @@ def main() -> int:
         source_run = args.a_run.resolve().relative_to(ROOT.resolve()).as_posix()
     except ValueError:
         source_run = str(args.a_run.resolve())
-    args.output.mkdir(parents=True, exist_ok=False)
-    _write_jsonl(args.output / "scores.jsonl", scores)
-    (args.output / "summary.json").write_text(
+    created = datetime.now(timezone.utc)
+    output = args.output or ROOT / "outputs" / "evaluation" / \
+        f"{created:%Y%m%dT%H%M%SZ}-A-rescore-ab"
+    output.mkdir(parents=True, exist_ok=False)
+    _write_jsonl(output / "scores.jsonl", scores)
+    (output / "summary.json").write_text(
         json.dumps(summary, indent=2) + "\n", encoding="utf-8")
     metadata = {
         "kind": "offline_rescore", "system": "A", "scorer": "evaluation.score_policy_ab",
-        "created_at": datetime.now(timezone.utc).isoformat(),
+        "created_at": created.isoformat(),
         "source_run": source_run,
         "source_results_sha256": _hash(args.a_run / "results.jsonl"),
         "source_run_sha256": _hash(args.a_run / "run.json"),
@@ -50,9 +54,9 @@ def main() -> int:
         "operation_reference": "archived A operations under reviewed policy v1.2.0",
         "model_calls": 0,
     }
-    (args.output / "run.json").write_text(
+    (output / "run.json").write_text(
         json.dumps(metadata, indent=2) + "\n", encoding="utf-8")
-    (args.output / "report.md").write_text(
+    (output / "report.md").write_text(
         "# A: common A/B offline rescore\n\n"
         "No model calls. Final outcomes, executed operation type and payload, "
         "completion, and explicit consent were scored against reviewed labels "
@@ -65,7 +69,7 @@ def main() -> int:
         "executed operations.\n",
         encoding="utf-8")
     print(f"A common score: {summary['overall']['passed']}/{summary['overall']['total']}")
-    print(f"Report: {args.output / 'report.md'}")
+    print(f"Report: {output / 'report.md'}")
     return 0
 
 
