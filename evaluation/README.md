@@ -93,7 +93,7 @@ committed outputs can be checked against their prompts.
    27 checks: each family rule against the source text it cites and its
    full source subflow; each family's rules together for source branches
    that no rule handles; each general rule for conflicts with the source.
-   Read `policy_audit/<model>/report.md`, write the team's decision for
+   Read `policy_audit/<model>/report.md`, write your decision for
    each issue in `review.csv`, and edit
    `processed_data/policy/policy_v1.json` where you agree. Then run
    `python scripts/render_policy_doc.py` and
