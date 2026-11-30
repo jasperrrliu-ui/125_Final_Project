@@ -77,7 +77,7 @@ customer; chat UI.
 
 * `evaluation/audit_policy.py`: 27 model checks of policy v1 against the
   ABCD guidelines (each rule, each family's coverage, each general rule),
-  with a report and a decision sheet for the team.
+  with a report and a decision sheet for review.
 * `evaluation/label_cases.py`: labels CP2 and conversation cases (and,
   optionally, a second reading of CP1) from the guidelines alone, compares
   them with the engine-derived expectations, writes a review sheet, and
@@ -107,7 +107,7 @@ Next: run the audit, decide on policy changes, label, review.
     names proof that not every tier can use; the shipped-upgrade decline
     apologizes.
   * Two corrected source citations (Manage Downgrade 3.2; 2.1 and 4.0).
-* Kept as team decisions and noted in the policy text: shipping status only
+* Kept as my decisions and noted in the policy text: shipping status only
   from the order system (missing means handoff), the $8 shipping credit,
   confirmation before every change (departs from Manage Cancel 2.1),
   stating the 20% discount up front, and the stricter identity check (G1).
@@ -127,7 +127,7 @@ then review.
   * a guest cancelling an extra item that was already delivered: the
     decline stays (returns are a separate request), and the message no
     longer says "once it arrives" (**policy 1.1.1**, wording only);
-  * missing shipping status: handoff stays (team decision from the audit);
+  * missing shipping status: handoff stays (my decision from the audit);
   * three "no / never mind" replies: refusing and dropping the request lead
     to the same outcome, so the scorer accepts either.
 * Rerunning the labeling from the cache after the 1.1.1 change made no
@@ -184,7 +184,7 @@ then review.
 * Held-out set re-frozen once, before any held-out run: only `heldout-27`
   changed (expected outcome now a new code). Labels re-derived from the
   cache with no model calls: 30 of 30 agree.
-* Team spot-checked the 30 held-out labels; reference labels written to
+* I spot-checked the 30 held-out labels; reference labels written to
   `evaluation/heldout/reference_labels.jsonl` (30, all agreed). The held-out
   set is ready for its single final run.
 

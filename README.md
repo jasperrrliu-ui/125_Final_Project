@@ -69,7 +69,7 @@ cites the ABCD guideline it comes from. More: [`docs/WORKFLOW.md`](docs/WORKFLOW
 | [`processed_data/`](processed_data/README.md) | Simulated customers and orders (SQLite) and the policy file |
 | [`raw_data/`](raw_data/README.md) | Unmodified ABCD files and provenance |
 | [`scripts/`](scripts) | Rebuild the simulated database; render the policy document |
-| [`docs/`](docs) | Policy, workflow, and a dated project log ([`STATUS.md`](docs/STATUS.md)) |
+| [`docs/`](docs) | Policy, workflow, a dated project log ([`STATUS.md`](docs/STATUS.md)), and the midpoint presentation recording ([`midpoint_presentation.mp4`](docs/midpoint_presentation.mp4)) |
 
 ## Reproduce
 
@@ -90,6 +90,21 @@ data: `python scripts/build_synthetic_customers.py`, and after editing the
 policy, `python scripts/render_policy_doc.py` then
 `python -m evaluation.build_cases`.
 
+## Changes since the proposal
+
+- **Scope**: the three proposed request families (returns, promo codes,
+  order changes) are now eight request types within them.
+- **Evaluation**: the proposed 128 ABCD checkpoints became 100 checkpoints
+  (CP1/CP2) built from the simulated database, plus 20 development and 30
+  frozen held-out full conversations. Historical ABCD transcripts did not fit
+  the agent's question order, so cases are built from simulated records
+  instead. Full conversations are now part of the core evaluation.
+- **Policy**: decisions moved out of the model prompt into a deterministic
+  policy engine; the policy-in-the-prompt design is kept as ablation B.
+- **Tracing**: Langfuse was not used. The graph records its own events
+  (extractions, tool calls, facts used, ledger rows), which the evaluation
+  scorers and the demo's **Show why** panel read directly.
+
 ## Limits
 
 - Customers, orders, and coupon records are simulated; actions go to a
@@ -100,3 +115,19 @@ policy, `python scripts/render_policy_doc.py` then
   of a defect in B's fact interface.
 - The web demo is for local use: it has no login or rate limit, so do not
   expose it publicly with your key.
+
+## External resources
+
+| Resource | Used for |
+| --- | --- |
+| [ABCD](https://github.com/asappresearch/abcd) (ASAPP Research, MIT license) | Scenario facts behind the simulated customers and orders; the agent guidelines the policy is transcribed from. Files are kept unmodified in [`raw_data/`](raw_data/SOURCE.md) with their license and checksums. |
+| [τ-bench](https://github.com/sierra-research/tau-bench) retail policy (Sierra, 2024) | Model for the general rules G1–G4 (identity, one customer, explicit confirmation, decline vs handoff); no code reused. Tagged `tau_bench` in the policy. |
+| [LangGraph](https://github.com/langchain-ai/langgraph) and `langgraph-checkpoint-sqlite` | Conversation graph and per-conversation state |
+| [`langchain-openai`](https://github.com/langchain-ai/langchain) | Calling the OpenAI models |
+| [FastAPI](https://fastapi.tiangolo.com/), Uvicorn, HTTPX | Web demo server and its tests |
+| OpenAI `gpt-5.4-mini` | The agent's interpreter (reads customer messages into a fixed schema) and the ablation B decision call |
+| OpenAI `gpt-6.2-sol` | Offline only: policy audit against the ABCD guidelines and independent reference labels, all reviewed by hand. Never used by the agent. |
+
+The simulated database, coupon Oracle, policy engine, gate, ledger,
+evaluation cases, customer simulator, scorers and web demo were written for
+this project.

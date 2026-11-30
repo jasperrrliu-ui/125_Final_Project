@@ -9,11 +9,11 @@ Three kinds of check, one model call each:
   the source that no rule handles, or two rules that contradict the source;
 * general: one general rule (identity, confirmation, ...) for conflicts with
   the source. These are project or tau-bench rules, so the model can only
-  report conflicts, not confirm them; they are listed for the team to decide.
+  report conflicts, not confirm them; they are listed for the reviewer to decide.
 
 Outputs go to evaluation/policy_audit/<model>/: audit.jsonl (all answers),
 report.md (for reading), review.csv (one row per issue, with a column for the
-team's decision), run.json (model, prompt version, input hashes), and
+reviewer's decision), run.json (model, prompt version, input hashes), and
 cache.jsonl (exact requests and answers, for reproduction).
 
     python -m evaluation.audit_policy --model <model different from the agent's>
